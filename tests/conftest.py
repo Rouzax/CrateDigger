@@ -61,6 +61,27 @@ def _reset_per_process_state():
 
 
 @pytest.fixture(autouse=True)
+def _isolated_user_dirs(monkeypatch, tmp_path_factory):
+    """Point every user directory CrateDigger resolves at a fresh temp dir.
+
+    A test that drives a whole command (``run(["enrich", ...])``) otherwise
+    reads the user's real config and caches, and enrich's artist-cache
+    maintenance prunes and downloads into the real cache. That also made
+    coverage depend on whether a real cached image happened to be past its
+    TTL. platformdirs honours the XDG variables on Linux, where the suite
+    runs; ``CRATEDIGGER_DATA_DIR`` covers the visible data dir. Uses
+    ``tmp_path_factory`` rather than ``tmp_path`` so a test's own
+    ``tmp_path`` stays empty.
+    """
+    home = tmp_path_factory.mktemp("user")
+    for var in ("XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME"):
+        monkeypatch.setenv(var, str(home / var.lower()))
+    data = home / "data"
+    data.mkdir()
+    monkeypatch.setenv("CRATEDIGGER_DATA_DIR", str(data))
+
+
+@pytest.fixture(autouse=True)
 def _no_deezer_lookups(monkeypatch):
     """Artist posters and enrich's artist-image refresh try Deezer, which asks
     MusicBrainz and Deezer and reads the user's real caches. Tests get no

@@ -96,9 +96,46 @@ def test_cache_dj_artwork_fresh_cache_skips_download(tmp_path, monkeypatch):
     assert dest.read_bytes() == b"existing"
 
 
+def test_cache_dj_artwork_replaces_a_stale_cache_entry(tmp_path, monkeypatch):
+    import os
+
+    from PIL import Image
+
+    dest = tmp_path / "artists" / "tiesto" / "dj-artwork.jpg"
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(b"existing")
+    os.utime(dest, (0, 0))
+    monkeypatch.setattr("requests.get", lambda *a, **k: _fake_image_response(600, 600))
+    assert cache_dj_artwork("https://x/a.jpg", dest, ttl_days=90) == dest
+    with Image.open(dest) as img:
+        assert img.size == (550, 550)
+
+
+def test_cache_dj_artwork_keeps_a_small_square_image_at_its_size(tmp_path, monkeypatch):
+    from PIL import Image
+
+    monkeypatch.setattr("requests.get", lambda *a, **k: _fake_image_response(300, 300))
+    dest = tmp_path / "artists" / "tiesto" / "dj-artwork.jpg"
+    assert cache_dj_artwork("https://x/a.jpg", dest, ttl_days=90) == dest
+    with Image.open(dest) as img:
+        assert img.size == (300, 300)  # never upscaled
+
+
 def test_cache_dj_artwork_empty_url_returns_none(tmp_path):
     dest = tmp_path / "artists" / "x" / "dj-artwork.jpg"
     assert cache_dj_artwork("", dest, ttl_days=90) is None
+    assert not dest.exists()
+
+
+def test_cache_dj_artwork_failed_download_returns_none(tmp_path, monkeypatch):
+    import requests
+
+    def _down(*a, **k):
+        raise requests.ConnectionError("unreachable")
+
+    monkeypatch.setattr("requests.get", _down)
+    dest = tmp_path / "artists" / "x" / "dj-artwork.jpg"
+    assert cache_dj_artwork("https://x/a.jpg", dest, ttl_days=90) is None
     assert not dest.exists()
 
 
@@ -303,6 +340,11 @@ def test_write_portrait_removes_stale_when_no_source(tmp_path):
     _touch(tmp_path / "portrait.jpg", b"old")
     assert write_portrait(tmp_path, ["deezer", "dj_artwork", "fanart_tv"]) is None
     assert not (tmp_path / "portrait.jpg").exists()
+
+
+def test_write_portrait_without_source_or_portrait_writes_nothing(tmp_path):
+    assert write_portrait(tmp_path, ["deezer", "dj_artwork", "fanart_tv"]) is None
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_write_portrait_follows_custom_chain(tmp_path):

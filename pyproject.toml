@@ -59,6 +59,7 @@ all = [
 dev = [
     "pytest>=9.0.3",
     "pytest-mock>=3.15.1",
+    "pytest-xdist>=3.8.0",
 ]
 
 [tool.setuptools.packages.find]
@@ -76,7 +77,9 @@ markers = [
     "integration: slow end-to-end tests that hit the filesystem, external APIs, or real MKV files. Run with: pytest -m integration",
 ]
 # Skip integration tests by default; opt in via -m integration.
-addopts = "-m 'not integration'"
+# -n auto spreads the suite over every core (pytest-xdist); pass -n 0 to
+# run it in one process, for a debugger or a single quick test.
+addopts = "-n auto -m 'not integration'"
 
 [tool.ruff]
 target-version = "py311"
