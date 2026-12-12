@@ -1767,6 +1767,13 @@ your source and output paths.</p>
 </tr>
 </tbody>
 </table>
+<p>If another file already has the target name, the incoming file is placed beside it with a
+numbered suffix, such as <code>... [Mainstage] (1).mkv</code>. The exception is a second recording of
+the same set: when both files are tagged with the same 1001Tracklists tracklist, the
+incoming file is not copied, moved or renamed. It stays where it is, shows as <code>skipped</code>
+with the reason <code>same 1001TL set already in library</code>, and a warning names both files.
+Compare the two and delete the one you do not want; if you keep the incoming one, delete
+the library copy and run <code>organize</code> again.</p>
 <h3 id="when-you-omit-output">When you omit <code>--output</code><a class="headerlink" href="#when-you-omit-output" title="Permanent link">&para;</a></h3>
 <p>If you do not specify <code>--output</code>, CrateDigger uses the library root it finds by looking
 for a <code>.cratedigger/</code> folder in or above your source. If no library is found, it uses
@@ -1843,7 +1850,7 @@ are handled differently:</p>
 </tr>
 <tr>
 <td><code>skipped</code></td>
-<td>File was skipped (not a recognized media file, or user declined)</td>
+<td>File was skipped (not a recognized media file, user declined, or another recording of the same 1001Tracklists set is already at the target)</td>
 </tr>
 <tr>
 <td><code>error</code></td>

@@ -1540,6 +1540,8 @@ and is not written to your MKV files. For that, see <code>chapter_artist_mbids</
 are skipped.</p>
 <p>Requires <code>fanart.enabled: true</code> in your config (the default). A built-in API key is
 included; you can optionally add your own personal key for faster lookups.</p>
+<p>The fanart.tv addresses of the chosen background and logo are kept with the cached images,
+in <code>artwork_urls.json</code>, and the <code>tags</code> operation writes them to every file by that artist.</p>
 <p><strong>Skipped if:</strong> artwork is already cached and not expired. Cache lifetimes use the <abbr title="Time to live, how long a cached entry stays valid before it is fetched again">TTL</abbr>
 you configure (default 90 days) with a ±20% random spread per entry, so individual
 artists may refresh slightly earlier or later than the exact configured value. This
@@ -1633,6 +1635,10 @@ tags that general media players and tag editors read, covering artist, title, da
 description. CrateDigger sets <code>SYNOPSIS</code> to a generated description and explicitly
 clears the <code>DESCRIPTION</code> tag, which yt-dlp often fills with the full video description
 from YouTube.</p>
+<p>It also writes the artist's fanart.tv background and logo addresses
+(<code>CRATEDIGGER_FANART_URL</code>, <code>CRATEDIGGER_CLEARLOGO_URL</code>) from the artist's artwork cache,
+with <code>CRATEDIGGER_ENRICHED_AT</code>. For a set with several artists, each address comes from
+the first artist who has one. A file that already carries an address keeps it.</p>
 <p><strong>Only applies to MKV and WEBM files.</strong> Other formats are skipped.</p>
 <h3 id="chapter_artist_mbids-per-track-artist-ids">chapter_artist_mbids: per-track artist IDs<a class="headerlink" href="#chapter_artist_mbids-per-track-artist-ids" title="Permanent link">&para;</a></h3>
 <p>Resolves each performer named in the chapter tags to a MusicBrainz ID (a permanent
