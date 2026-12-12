@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `organize` no longer places a second recording of the same set beside the first. Before, when two files were tagged with the same 1001Tracklists tracklist and rendered to the same name, the second was saved as `... (1).mkv`. Kodi then listed the set twice, and TrackSplit wrote both files into one album folder at once, which corrupted it. Now the incoming file is left where it is, the run shows it as `skipped` with the reason `same 1001TL set already in library`, and a warning names both files so you can keep the one you want. Files with the same name but a different tracklist, or none, still get the numbered suffix.
+
 ### Fixed
 
 - Every file now gets the artist's fanart.tv background and logo addresses (`CRATEDIGGER_FANART_URL`, `CRATEDIGGER_CLEARLOGO_URL`) and `CRATEDIGGER_ENRICHED_AT`. Before, only the first file of an artist in a run where the artist's cached images had expired got them. Later files in that run, and new files by an artist whose images were already cached, were left without. In a sample of 24 library files, 12 lacked them. The chosen addresses are now kept in `artwork_urls.json` beside each artist's cached images, and the `tags` step reads them from there.

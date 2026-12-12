@@ -1280,6 +1280,63 @@ def test_keyboard_interrupt_propagates_from_nfo(tmp_path):
 # --- Sidecar move tests (Issue 2.4) ---
 
 
+_SV81619 = "https://www.1001tracklists.com/tracklist/sv81619/alesso-mainstage.html"
+
+
+def _organize_onto_existing(tmp_path: Path, existing_meta: dict):
+    """Organize a set onto a target name another file already holds."""
+    incoming = tmp_path / "incoming"
+    incoming.mkdir()
+    source = incoming / "set.mkv"
+    source.write_bytes(b"second recording")
+    target = tmp_path / "Alesso" / "set.mkv"
+    target.parent.mkdir()
+    target.write_bytes(b"first recording")
+    op = OrganizeOperation(target=target)
+    with patch(
+        "festival_organizer.operations.extract_metadata", return_value=existing_meta
+    ):
+        result = op.execute(source, _make_mf(tracklists_url=_SV81619))
+    return result, source, target
+
+
+def test_organize_leaves_a_second_recording_of_the_same_set_in_place(tmp_path):
+    """A file whose 1001TL set is already at the target is not placed beside it."""
+    result, source, target = _organize_onto_existing(
+        tmp_path, {"tracklists_id": "sv81619"}
+    )
+
+    assert result.status == "skipped"
+    assert result.detail == "same 1001TL set already in library"
+    assert source.read_bytes() == b"second recording"
+    assert target.read_bytes() == b"first recording"
+    assert not (target.parent / "set (1).mkv").exists()
+
+
+def test_organize_matches_an_existing_file_tagged_with_only_the_url(tmp_path):
+    result, source, _ = _organize_onto_existing(
+        tmp_path,
+        {"tracklists_url": "https://www.1001tracklists.com/tracklist/sv81619/"},
+    )
+    assert result.status == "skipped"
+    assert source.exists()
+
+
+def test_organize_still_suffixes_a_different_set_with_the_same_name(tmp_path):
+    result, source, target = _organize_onto_existing(
+        tmp_path, {"tracklists_id": "2wrmg6f1"}
+    )
+    assert result.status == "done"
+    assert (target.parent / "set (1).mkv").read_bytes() == b"second recording"
+    assert not source.exists()
+
+
+def test_organize_still_suffixes_when_the_existing_file_is_unidentified(tmp_path):
+    result, _, target = _organize_onto_existing(tmp_path, {})
+    assert result.status == "done"
+    assert (target.parent / "set (1).mkv").exists()
+
+
 def test_organize_moves_nfo_sidecar(tmp_path):
     """Organize moves .nfo sidecar along with the video."""
     src = tmp_path / "src"

@@ -28,8 +28,10 @@ from festival_organizer.fanart import (
     lookup_mbid,
     spotify_urls_by_name,
 )
+from festival_organizer.metadata import extract_metadata
 from festival_organizer.models import MediaFile
 from festival_organizer.paths import same_library_path
+from festival_organizer.tracklists.query import extract_tracklist_id
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +59,23 @@ class Operation:
     def execute(self, file_path: Path, media_file: MediaFile) -> OperationResult:
         """Execute the operation. Returns result."""
         raise NotImplementedError
+
+
+DUPLICATE_SET_DETAIL = "same 1001TL set already in library"
+
+
+def _tracklist_id(url: str) -> str:
+    """The 1001TL tracklist ID in a tracklist URL, or "" when there is none."""
+    try:
+        return extract_tracklist_id(url) if url else ""
+    except ValueError:
+        return ""
+
+
+def _tracklist_id_on_file(path: Path) -> str:
+    """The 1001TL tracklist ID a file is tagged with, or "" when untagged."""
+    meta = extract_metadata(path)
+    return meta.get("tracklists_id") or _tracklist_id(meta.get("tracklists_url", ""))
 
 
 class OrganizeOperation(Operation):
@@ -105,7 +124,22 @@ class OrganizeOperation(Operation):
     FOLDER_LEVEL_FILES = frozenset({"folder.jpg", "fanart.jpg"})
 
     def execute(self, file_path: Path, media_file: MediaFile) -> OperationResult:
-        from festival_organizer.executor import resolve_collision
+        from festival_organizer.executor import paths_are_same_file, resolve_collision
+
+        if self.target.exists() and not paths_are_same_file(self.target, file_path):
+            incoming_id = _tracklist_id(media_file.tracklists_url)
+            if incoming_id and incoming_id == _tracklist_id_on_file(self.target):
+                # A second recording of a set already in the library. Placing it
+                # beside the first as "(1)" gives two files that every downstream
+                # tool (Kodi, TrackSplit) treats as the same set, so it stays
+                # where it is for the user to choose between them.
+                logger.warning(
+                    "organize.duplicate_set: file=%s existing=%s tracklist_id=%s",
+                    file_path,
+                    self.target,
+                    incoming_id,
+                )
+                return OperationResult(self.name, "skipped", DUPLICATE_SET_DETAIL)
 
         target = resolve_collision(self.target, source=file_path)
         target.parent.mkdir(parents=True, exist_ok=True)

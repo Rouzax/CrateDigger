@@ -54,6 +54,14 @@ your source and output paths.
 | Source and output are separate folders (with `--move`) | **Move.** Files are moved into the library. Source folder is cleaned up afterward. |
 | `--dry-run` | **Preview only.** Nothing is changed. Shows what would happen. |
 
+If another file already has the target name, the incoming file is placed beside it with a
+numbered suffix, such as `... [Mainstage] (1).mkv`. The exception is a second recording of
+the same set: when both files are tagged with the same 1001Tracklists tracklist, the
+incoming file is not copied, moved or renamed. It stays where it is, shows as `skipped`
+with the reason `same 1001TL set already in library`, and a warning names both files.
+Compare the two and delete the one you do not want; if you keep the incoming one, delete
+the library copy and run `organize` again.
+
 ### When you omit `--output`
 
 If you do not specify `--output`, CrateDigger uses the library root it finds by looking
@@ -139,7 +147,7 @@ The badge tells you the outcome:
 | `done` | File was successfully copied, moved, or renamed |
 | `up-to-date` | File is already at the correct location; shown as a single compact line with no detail |
 | `preview` | Dry-run preview showing what would happen |
-| `skipped` | File was skipped (not a recognized media file, or user declined) |
+| `skipped` | File was skipped (not a recognized media file, user declined, or another recording of the same 1001Tracklists set is already at the target) |
 | `error` | Something went wrong (permission denied, disk full, etc.) |
 
 Up-to-date files appear as a single compact line with no detail:
