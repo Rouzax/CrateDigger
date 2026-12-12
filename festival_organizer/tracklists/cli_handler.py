@@ -694,9 +694,7 @@ def _process_file(
                 f"[{index}/{total}] Searching 1001TL", filename=filepath.name
             )
 
-        results = session.search(
-            query_str, duration_minutes=duration_mins, year=mf.year or None
-        )
+        results = session.search(query_str, year=mf.year or None)
 
     if not results:
         return ("skipped", "skipped", "no results")

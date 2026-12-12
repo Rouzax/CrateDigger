@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Sets from a touring edition that 1001Tracklists files under the main festival now get the edition's country, and so its edition. Tomorrowland Thailand sets are linked to the "Tomorrowland" source, whose country is Belgium; only the tracklist title says Thailand. `identify` used the source's country whenever a festival source was linked, so `CRATEDIGGER_1001TL_COUNTRY` read Belgium and a `Thailand` edition in `places.json` never matched. A country at the end of the tracklist title now wins over the source's country. `places.example.json` now has a `Thailand` edition under Tomorrowland; a `places.json` copied from an older example needs it added by hand (`"Thailand": {}` under Tomorrowland's `editions`). Then run `identify` to rewrite the country tag, and `organize` renames the files to `Tomorrowland Thailand`. In a library of 196 sets, only the two Tomorrowland Thailand sets changed country.
+
 - Every file now gets the artist's fanart.tv background and logo addresses (`CRATEDIGGER_FANART_URL`, `CRATEDIGGER_CLEARLOGO_URL`) and `CRATEDIGGER_ENRICHED_AT`. Before, only the first file of an artist in a run where the artist's cached images had expired got them. Later files in that run, and new files by an artist whose images were already cached, were left without. In a sample of 24 library files, 12 lacked them. The chosen addresses are now kept in `artwork_urls.json` beside each artist's cached images, and the `tags` step reads them from there.
 
   The first `enrich` after updating asks fanart.tv once for each artist whose images are cached, to fill in that file; MusicBrainz IDs come from the existing cache. Files then gain the tags on that same run.

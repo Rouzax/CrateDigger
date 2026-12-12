@@ -67,6 +67,7 @@
         "aliases": ["TML", "Tomorrowland Weekend 1", "Tomorrowland Weekend 2"],
         "editions": {
             "Brasil": { "color": "#2A9D8F" },
+            "Thailand": { "color": "#D4A017" },
             "Winter": { "color": "#5B9BD5" }
         },
         "color": "#9B1B5A"

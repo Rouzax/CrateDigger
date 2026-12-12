@@ -307,6 +307,18 @@ def test_analyse_edition_from_country_when_name_has_none():
     assert mf.edition == "Australia"
 
 
+def test_analyse_touring_edition_from_country_under_main_festival_source():
+    """Tomorrowland Thailand: 1001TL names the source plain "Tomorrowland", and
+    the country (from the title) selects the shipped Thailand edition."""
+    meta = _identified_meta(
+        tracklists_festival="Tomorrowland", tracklists_country="Thailand"
+    )
+    with patch("festival_organizer.analyzer.extract_metadata", return_value=meta):
+        mf = analyse_file(Path("/tmp/test/file.mkv"), Path("/tmp/test"), CFG)
+    assert mf.festival == "Tomorrowland"
+    assert mf.edition == "Thailand"
+
+
 def test_analyse_name_edition_wins_over_country():
     """Festival 'Tomorrowland Winter' keeps the name edition even with country France."""
     meta = _identified_meta(

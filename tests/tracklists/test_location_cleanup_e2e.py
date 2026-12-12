@@ -323,3 +323,51 @@ def test_export_keeps_weekend_designator_despite_linked_festival(tmp_path):
     album_tags = mock_write.call_args[0][1][70]
     assert album_tags["CRATEDIGGER_1001TL_LOCATION"] == "Weekend 1"
     assert album_tags["CRATEDIGGER_1001TL_FESTIVAL"] == "Tomorrowland"
+
+
+def _export_country(h1_inner: str, source_country: str) -> str:
+    """Country export_tracklist derives for a page linking one festival source."""
+    cache = _StubSourceCache(
+        {
+            "fgcfkm": {
+                "name": "Tomorrowland",
+                "type": "Open Air / Festival",
+                "country": source_country,
+            },
+        }
+    )
+    session = TracklistSession(source_cache=cache)
+    with (
+        patch.object(
+            session,
+            "_request",
+            side_effect=_build_export_mock_responses(
+                _build_minimal_page_html(h1_inner)
+            ),
+        ),
+        patch.object(session, "_fetch_dj_profile", return_value={"artwork_url": ""}),
+    ):
+        return session.export_tracklist("abc123").country
+
+
+def test_country_in_the_title_wins_over_the_festival_source_default():
+    """A touring edition filed under the main festival source keeps its own country.
+
+    1001TL files Tomorrowland Thailand under the Belgian "Tomorrowland" source;
+    only the h1 tail says Thailand.
+    """
+    h1_inner = (
+        '<a href="/dj/alanwalker/index.html">Alan Walker</a>'
+        ' @ Mainstage, <a href="/source/fgcfkm/tomorrowland/index.html">Tomorrowland</a>,'
+        " Thailand 2026-12-11"
+    )
+    assert _export_country(h1_inner, "Belgium") == "Thailand"
+
+
+def test_festival_source_country_is_used_when_the_title_names_none():
+    h1_inner = (
+        '<a href="/dj/alanwalker/index.html">Alan Walker</a>'
+        ' @ Mainstage, <a href="/source/fgcfkm/tomorrowland/index.html">Tomorrowland</a>'
+        " 2026-07-19"
+    )
+    assert _export_country(h1_inner, "Belgium") == "Belgium"

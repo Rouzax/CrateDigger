@@ -812,9 +812,7 @@ class TracklistSession:
 
         self._save_cookies(email)
 
-    def search(
-        self, query: str, duration_minutes: int = 0, year: str | None = None
-    ) -> list[SearchResult]:
+    def search(self, query: str, year: str | None = None) -> list[SearchResult]:
         """Search 1001Tracklists for matching tracklists.
 
         Returns list of unscored SearchResult objects.
@@ -980,7 +978,12 @@ class TracklistSession:
                     [s[0] for s in h1_info["sources"]]
                 )
 
-                # Derive country and source_type from the primary source
+                # Derive source_type from the primary source, and the country
+                # too unless the h1 tail names one. A source's country is its
+                # home country, but a touring edition filed under the main
+                # source (Tomorrowland Thailand under the Belgian
+                # "Tomorrowland") is only told apart by the h1 tail.
+                h1_country = country
                 for stype in (
                     "Open Air / Festival",
                     "Event Location",
@@ -994,7 +997,7 @@ class TracklistSession:
                         for sid, _slug, _name in h1_info["sources"]:
                             cached = self._source_cache._data.get(sid)
                             if cached and cached.get("type") == stype:
-                                country = cached.get("country", "")
+                                country = h1_country or cached.get("country", "")
                                 break
                         break
 
