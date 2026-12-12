@@ -7,11 +7,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from festival_organizer.fanart import (
+    ARTWORK_URLS_FILE,
     MBIDCache,
     fetch_artist_images,
+    load_artwork_urls,
     lookup_mbid,
     pick_best_background,
     pick_best_logo,
+    save_artwork_urls,
     split_artists,
 )
 
@@ -603,7 +606,7 @@ def test_fanart_op_not_needed_when_no_key():
     assert op.is_needed(Path("/tmp/test.mkv"), mf) is False
 
 
-def test_fanart_op_not_needed_when_images_exist(tmp_path):
+def test_fanart_op_not_needed_when_images_and_urls_exist(tmp_path):
     from festival_organizer.models import MediaFile
     from festival_organizer.operations import FanartOperation
 
@@ -618,6 +621,7 @@ def test_fanart_op_not_needed_when_images_exist(tmp_path):
     artist_dir.mkdir(parents=True)
     (artist_dir / "clearlogo.png").write_bytes(b"fake")
     (artist_dir / "fanart.jpg").write_bytes(b"fake")
+    save_artwork_urls(artist_dir, "https://fanart.tv/bg.jpg", "")
 
     mf = MediaFile(source_path=Path("/tmp/test.mkv"), artist="Hardwell")
     with patch("festival_organizer.operations.paths.cache_dir", return_value=tmp_path):
@@ -657,3 +661,28 @@ def test_fanart_op_deduplicates_artists(tmp_path):
 
     mf = MediaFile(source_path=Path("/tmp/test.mkv"), artist="Hardwell")
     assert op.is_needed(Path("/tmp/test.mkv"), mf) is False
+
+
+def test_artwork_urls_round_trip(tmp_path):
+    save_artwork_urls(
+        tmp_path, "https://fanart.tv/bg.jpg", "https://fanart.tv/logo.png"
+    )
+    assert load_artwork_urls(tmp_path) == (
+        "https://fanart.tv/bg.jpg",
+        "https://fanart.tv/logo.png",
+    )
+
+
+def test_artwork_urls_records_an_artist_without_images(tmp_path):
+    """An empty record still counts: fanart.tv was asked and has nothing."""
+    save_artwork_urls(tmp_path, "", "")
+    assert load_artwork_urls(tmp_path) == ("", "")
+
+
+def test_artwork_urls_missing_record_is_none(tmp_path):
+    assert load_artwork_urls(tmp_path) is None
+
+
+def test_artwork_urls_unreadable_record_is_none(tmp_path):
+    (tmp_path / ARTWORK_URLS_FILE).write_text("{not json", encoding="utf-8")
+    assert load_artwork_urls(tmp_path) is None

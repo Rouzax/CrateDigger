@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Every file now gets the artist's fanart.tv background and logo addresses (`CRATEDIGGER_FANART_URL`, `CRATEDIGGER_CLEARLOGO_URL`) and `CRATEDIGGER_ENRICHED_AT`. Before, only the first file of an artist in a run where the artist's cached images had expired got them. Later files in that run, and new files by an artist whose images were already cached, were left without. In a sample of 24 library files, 12 lacked them. The chosen addresses are now kept in `artwork_urls.json` beside each artist's cached images, and the `tags` step reads them from there.
+
+  The first `enrich` after updating asks fanart.tv once for each artist whose images are cached, to fill in that file; MusicBrainz IDs come from the existing cache. Files then gain the tags on that same run.
+
 ## [0.37.0] - 2026-10-27
 
 ### Added

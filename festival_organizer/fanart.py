@@ -626,6 +626,33 @@ def pick_best_background(images: list[dict]) -> dict | None:
     return max(images, key=_image_sort_key)
 
 
+# --- Picked URL record ---
+
+# The fanart.tv URLs picked for an artist, kept beside the downloaded images.
+# The images are cached across runs and the fanart.tv lookup is made once per
+# artist, so the tags step reads the URLs from here for every file of that
+# artist rather than depending on which file triggered the lookup.
+ARTWORK_URLS_FILE = "artwork_urls.json"
+
+
+def save_artwork_urls(artist_dir: Path, fanart_url: str, clearlogo_url: str) -> None:
+    """Record the picked fanart.tv URLs; empty strings mean fanart.tv has none."""
+    artist_dir.mkdir(parents=True, exist_ok=True)
+    (artist_dir / ARTWORK_URLS_FILE).write_text(
+        json.dumps({"fanart_url": fanart_url, "clearlogo_url": clearlogo_url}),
+        encoding="utf-8",
+    )
+
+
+def load_artwork_urls(artist_dir: Path) -> tuple[str, str] | None:
+    """Return (fanart_url, clearlogo_url), or None when no usable record exists."""
+    try:
+        raw = json.loads((artist_dir / ARTWORK_URLS_FILE).read_text(encoding="utf-8"))
+        return str(raw["fanart_url"]), str(raw["clearlogo_url"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 # --- TheAudioDB Client (fallback) ---
 
 AUDIODB_BASE_URL = "https://www.theaudiodb.com/api/v1/json/123"

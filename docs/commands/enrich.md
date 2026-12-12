@@ -77,6 +77,9 @@ are skipped.
 Requires `fanart.enabled: true` in your config (the default). A built-in API key is
 included; you can optionally add your own personal key for faster lookups.
 
+The fanart.tv addresses of the chosen background and logo are kept with the cached images,
+in `artwork_urls.json`, and the `tags` operation writes them to every file by that artist.
+
 **Skipped if:** artwork is already cached and not expired. Cache lifetimes use the TTL
 you configure (default 90 days) with a ±20% random spread per entry, so individual
 artists may refresh slightly earlier or later than the exact configured value. This
@@ -176,6 +179,11 @@ tags that general media players and tag editors read, covering artist, title, da
 description. CrateDigger sets `SYNOPSIS` to a generated description and explicitly
 clears the `DESCRIPTION` tag, which yt-dlp often fills with the full video description
 from YouTube.
+
+It also writes the artist's fanart.tv background and logo addresses
+(`CRATEDIGGER_FANART_URL`, `CRATEDIGGER_CLEARLOGO_URL`) from the artist's artwork cache,
+with `CRATEDIGGER_ENRICHED_AT`. For a set with several artists, each address comes from
+the first artist who has one. A file that already carries an address keeps it.
 
 **Only applies to MKV and WEBM files.** Other formats are skipped.
 

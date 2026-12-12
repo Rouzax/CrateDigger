@@ -22,7 +22,12 @@ from festival_organizer.cache_maintenance import (
 from festival_organizer.cache_ttl import hashed_jitter_factor, path_jitter_factor
 from festival_organizer.config import Config
 from festival_organizer.deezer import DeezerUnavailable
-from festival_organizer.fanart import lookup_mbid, spotify_urls_by_name
+from festival_organizer.fanart import (
+    ARTWORK_URLS_FILE,
+    load_artwork_urls,
+    lookup_mbid,
+    spotify_urls_by_name,
+)
 from festival_organizer.models import MediaFile
 from festival_organizer.paths import same_library_path
 
@@ -1104,6 +1109,36 @@ class AlbumPosterOperation(Operation):
         return lines
 
 
+def artist_cache_targets(
+    media_file: MediaFile, config: Config
+) -> list[tuple[str, str]]:
+    """Return (display_name, folder_key) per artist whose artwork cache applies.
+
+    Prefers the 1001TL slug list; falls back to split_artists for files
+    with no slug tag (non-1001TL).
+    """
+    from festival_organizer.fanart import split_artists
+
+    if media_file.artist_slugs and len(media_file.artist_slugs) == len(
+        media_file.artists
+    ):
+        return [
+            (
+                name,
+                paths.artist_cache_folder_key(
+                    name, slug=slug, dj_cache=config.dj_cache
+                ),
+            )
+            for name, slug in zip(
+                media_file.artists, media_file.artist_slugs, strict=True
+            )
+        ]
+    return [
+        (name, paths.artist_cache_folder_key(name, dj_cache=config.dj_cache))
+        for name in split_artists(media_file.artist, groups=config.artist_groups)
+    ]
+
+
 class FanartOperation(Operation):
     """Download artist artwork from fanart.tv.
 
@@ -1157,47 +1192,21 @@ class FanartOperation(Operation):
         """Resolve per-artist cache directory from a folder key."""
         return paths.artist_cache_dir(key)
 
-    def _artist_targets(self, media_file: MediaFile) -> list[tuple[str, str]]:
-        """Return (display_name, folder_key) per artist to fetch fanart for.
-
-        Prefers the 1001TL slug list; falls back to split_artists for files
-        with no slug tag (non-1001TL).
-        """
-        from festival_organizer.fanart import split_artists
-
-        if media_file.artist_slugs and len(media_file.artist_slugs) == len(
-            media_file.artists
-        ):
-            return [
-                (
-                    name,
-                    paths.artist_cache_folder_key(
-                        name, slug=slug, dj_cache=self.config.dj_cache
-                    ),
-                )
-                for name, slug in zip(
-                    media_file.artists, media_file.artist_slugs, strict=True
-                )
-            ]
-        return [
-            (name, paths.artist_cache_folder_key(name, dj_cache=self.config.dj_cache))
-            for name in split_artists(
-                media_file.artist, groups=self.config.artist_groups
-            )
-        ]
-
     def is_needed(self, file_path: Path, media_file: MediaFile) -> bool:
         if not self.config.fanart_enabled or not self.config.fanart_project_api_key:
             return False
         if not media_file.artist:
             return False
-        for name, key in self._artist_targets(media_file):
+        for name, key in artist_cache_targets(media_file, self.config):
             if name in self._completed_artists:
                 continue
             d = self._artist_dir(key)
             if self.force:
                 return True
-            if self._is_stale(d / "clearlogo.png") or self._is_stale(d / "fanart.jpg"):
+            if any(
+                self._is_stale(d / f)
+                for f in ("clearlogo.png", "fanart.jpg", ARTWORK_URLS_FILE)
+            ):
                 return True
         return False
 
@@ -1207,13 +1216,14 @@ class FanartOperation(Operation):
             fetch_artist_images,
             pick_best_background,
             pick_best_logo,
+            save_artwork_urls,
         )
 
         spotify = spotify_urls_by_name(
             media_file.artists, media_file.artist_slugs, self.config.dj_cache
         )
         fetched = []
-        for artist, key in self._artist_targets(media_file):
+        for artist, key in artist_cache_targets(media_file, self.config):
             if artist in self._completed_artists:
                 continue
             d = self._artist_dir(key)
@@ -1233,15 +1243,12 @@ class FanartOperation(Operation):
                         self.config.fanart_project_api_key,
                         self.config.fanart_personal_api_key,
                     )
-                    if fanart_data:
-                        logo = pick_best_logo(fanart_data.get("hdmusiclogo", []))
-                        if logo and not media_file.clearlogo_url:
-                            media_file.clearlogo_url = logo["url"]
-                        bg = pick_best_background(
-                            fanart_data.get("artistbackground", [])
-                        )
-                        if bg and not media_file.fanart_url:
-                            media_file.fanart_url = bg["url"]
+                    data = fanart_data or {}
+                    logo = pick_best_logo(data.get("hdmusiclogo", []))
+                    bg = pick_best_background(data.get("artistbackground", []))
+                    save_artwork_urls(
+                        d, bg["url"] if bg else "", logo["url"] if logo else ""
+                    )
 
                 logo_ok, bg_ok = download_artist_images(
                     artist,
@@ -1268,7 +1275,8 @@ class FanartOperation(Operation):
 class TagsOperation(Operation):
     name = "tags"
 
-    def __init__(self, force: bool = False):
+    def __init__(self, config: Config, force: bool = False):
+        self.config = config
         self.force = force
 
     def is_needed(self, file_path: Path, media_file: MediaFile) -> bool:
@@ -1283,6 +1291,7 @@ class TagsOperation(Operation):
     def execute(self, file_path: Path, media_file: MediaFile) -> OperationResult:
         from festival_organizer.embed_tags import embed_tags
 
+        self._fill_artwork_urls(media_file)
         try:
             status = embed_tags(media_file, file_path)
             if status == "error":
@@ -1290,6 +1299,21 @@ class TagsOperation(Operation):
             return OperationResult(self.name, status)
         except (OSError, subprocess.SubprocessError) as e:
             return OperationResult(self.name, "error", str(e))
+
+    def _fill_artwork_urls(self, media_file: MediaFile) -> None:
+        """Take each missing URL from the first artist whose record has one.
+
+        A URL the file already carries is kept, so re-runs do not churn tags.
+        """
+        if media_file.fanart_url and media_file.clearlogo_url:
+            return
+        for _name, key in artist_cache_targets(media_file, self.config):
+            urls = load_artwork_urls(paths.artist_cache_dir(key))
+            if urls is None:
+                continue
+            fanart_url, clearlogo_url = urls
+            media_file.fanart_url = media_file.fanart_url or fanart_url
+            media_file.clearlogo_url = media_file.clearlogo_url or clearlogo_url
 
 
 def write_chapter_mbid_tags(

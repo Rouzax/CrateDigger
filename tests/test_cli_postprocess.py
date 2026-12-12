@@ -95,5 +95,6 @@ def test_tags_operation_skipped_for_non_mkv():
         video.write_text("fake video")
         mf = _make_media_file(video)
 
-        op = TagsOperation()
+        config = load_config()
+        op = TagsOperation(config)
         assert op.is_needed(video, mf) is False

@@ -1229,7 +1229,7 @@ def _run_command(args: types.SimpleNamespace) -> int:
                 ops.append(CoverEmbedOperation(config))
                 if album_poster_op:
                     ops.append(album_poster_op)
-                ops.append(TagsOperation())
+                ops.append(TagsOperation(config))
                 ops.append(
                     ChapterArtistMbidsOperation(
                         config=config,
@@ -1261,7 +1261,7 @@ def _run_command(args: types.SimpleNamespace) -> int:
             if not only or "cover" in only:
                 ops.append(CoverEmbedOperation(config, force=force))
             if not only or "tags" in only:
-                ops.append(TagsOperation(force=force))
+                ops.append(TagsOperation(config, force=force))
             if not only or "chapter_artist_mbids" in only:
                 ops.append(
                     ChapterArtistMbidsOperation(

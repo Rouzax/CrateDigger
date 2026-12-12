@@ -9,6 +9,7 @@ from festival_organizer.cache_maintenance import (
     fetch_deezer_artwork as _REAL_FETCH_DEEZER_ARTWORK,
 )
 from festival_organizer.config import DEFAULT_CONFIG, Config, load_config
+from festival_organizer.fanart import load_artwork_urls, save_artwork_urls
 from festival_organizer.models import MediaFile
 from festival_organizer.operations import (
     AlbumPosterOperation,
@@ -18,6 +19,7 @@ from festival_organizer.operations import (
     NfoOperation,
     OrganizeOperation,
     PosterOperation,
+    TagsOperation,
     _resolve_poster_fields,
 )
 
@@ -1458,51 +1460,149 @@ def test_organize_sidecar_stem_rename(tmp_path):
     assert not (src / "2024 - AMF - Tiësto-poster.jpg").exists()
 
 
-# --- FanartOperation stores URLs on MediaFile ---
+# --- Artist artwork URLs: recorded by FanartOperation, tagged by TagsOperation ---
 
 
-def test_fanart_op_stores_urls_on_mediafile(tmp_path):
-    """FanartOperation stores fanart and clearlogo URLs on MediaFile."""
-    config = Config(
+def _fanart_config() -> Config:
+    return Config(
         {
             **DEFAULT_CONFIG,
             "fanart": {"enabled": True, "project_api_key": "test-key"},
         }
     )
-    lib = tmp_path / "lib"
-    lib.mkdir()
-    video = tmp_path / "test.mkv"
-    video.write_bytes(b"")
-    mf = _make_mf(artist="Hardwell")
 
-    mock_cache = MagicMock()
-    mock_cache.has.return_value = False
 
-    with patch(
-        "festival_organizer.fanart.download_artist_images", return_value=(True, True)
+def _artist_dir(config: Config, name: str) -> Path:
+    return paths_mod.artist_cache_dir(
+        paths_mod.artist_cache_folder_key(name, dj_cache=config.dj_cache)
+    )
+
+
+_FANART_DATA = {
+    "hdmusiclogo": [{"url": "https://fanart.tv/logo.png", "likes": "5", "lang": "en"}],
+    "artistbackground": [{"url": "https://fanart.tv/bg.jpg", "likes": "3"}],
+}
+
+
+def _run_fanart(op: FanartOperation, video: Path, mf: MediaFile, data) -> None:
+    with (
+        patch(
+            "festival_organizer.fanart.download_artist_images",
+            return_value=(True, True),
+        ),
+        patch("festival_organizer.operations.lookup_mbid", return_value="mbid-123"),
+        patch("festival_organizer.fanart.fetch_artist_images", return_value=data),
     ):
-        with patch(
-            "festival_organizer.operations.lookup_mbid", return_value="mbid-123"
-        ):
-            with patch("festival_organizer.fanart.fetch_artist_images") as mock_fetch:
-                mock_fetch.return_value = {
-                    "hdmusiclogo": [
-                        {
-                            "url": "https://fanart.tv/logo.png",
-                            "likes": "5",
-                            "lang": "en",
-                        }
-                    ],
-                    "artistbackground": [
-                        {"url": "https://fanart.tv/bg.jpg", "likes": "3"}
-                    ],
-                }
-                op = FanartOperation(config, lib)
-                op._cache = mock_cache
-                op.execute(video, mf)
+        op.execute(video, mf)
 
-    assert mf.fanart_url == "https://fanart.tv/bg.jpg"
-    assert mf.clearlogo_url == "https://fanart.tv/logo.png"
+
+def _tagged_urls(config: Config, video: Path, mf: MediaFile) -> tuple[str, str]:
+    """Run TagsOperation and return the URLs embed_tags was handed."""
+    seen: dict[str, str] = {}
+
+    def fake_embed(media_file, path):
+        seen["fanart"] = media_file.fanart_url
+        seen["clearlogo"] = media_file.clearlogo_url
+        return "done"
+
+    with patch("festival_organizer.embed_tags.embed_tags", side_effect=fake_embed):
+        TagsOperation(config).execute(video, mf)
+    return seen["fanart"], seen["clearlogo"]
+
+
+def test_fanart_op_records_picked_urls_in_artist_cache(tmp_path):
+    config = _fanart_config()
+    _run_fanart(
+        FanartOperation(config, tmp_path),
+        tmp_path / "a.mkv",
+        _make_mf(artist="Hardwell"),
+        _FANART_DATA,
+    )
+    assert load_artwork_urls(_artist_dir(config, "Hardwell")) == (
+        "https://fanart.tv/bg.jpg",
+        "https://fanart.tv/logo.png",
+    )
+
+
+def test_fanart_op_records_an_artist_fanart_tv_does_not_know(tmp_path):
+    config = _fanart_config()
+    _run_fanart(
+        FanartOperation(config, tmp_path),
+        tmp_path / "a.mkv",
+        _make_mf(artist="Hardwell"),
+        None,
+    )
+    assert load_artwork_urls(_artist_dir(config, "Hardwell")) == ("", "")
+
+
+def _fresh_images(config: Config, name: str) -> Path:
+    d = _artist_dir(config, name)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "clearlogo.png").write_bytes(b"x")
+    (d / "fanart.jpg").write_bytes(b"x")
+    return d
+
+
+def test_fanart_op_needed_when_images_are_cached_but_urls_are_not(tmp_path):
+    """Caches from before the URL record existed get it on the next run."""
+    config = _fanart_config()
+    _fresh_images(config, "Hardwell")
+    op = FanartOperation(config, tmp_path)
+    assert op.is_needed(tmp_path / "a.mkv", _make_mf(artist="Hardwell")) is True
+
+
+def test_tags_op_tags_recorded_urls_on_a_file_with_none(tmp_path):
+    config = _fanart_config()
+    save_artwork_urls(
+        _artist_dir(config, "Hardwell"),
+        "https://fanart.tv/bg.jpg",
+        "https://fanart.tv/logo.png",
+    )
+    urls = _tagged_urls(config, tmp_path / "a.mkv", _make_mf(artist="Hardwell"))
+    assert urls == ("https://fanart.tv/bg.jpg", "https://fanart.tv/logo.png")
+
+
+def test_tags_op_keeps_urls_the_file_already_carries(tmp_path):
+    config = _fanart_config()
+    save_artwork_urls(
+        _artist_dir(config, "Hardwell"), "https://new/bg.jpg", "https://new/logo.png"
+    )
+    mf = _make_mf(
+        artist="Hardwell",
+        fanart_url="https://old/bg.jpg",
+        clearlogo_url="https://old/logo.png",
+    )
+    assert _tagged_urls(config, tmp_path / "a.mkv", mf) == (
+        "https://old/bg.jpg",
+        "https://old/logo.png",
+    )
+
+
+def test_tags_op_takes_each_url_from_the_first_artist_that_has_one(tmp_path):
+    config = _fanart_config()
+    save_artwork_urls(_artist_dir(config, "Argy"), "", "https://argy/logo.png")
+    save_artwork_urls(
+        _artist_dir(config, "Anyma"), "https://anyma/bg.jpg", "https://anyma/logo.png"
+    )
+    mf = _make_mf(artist="Argy & Anyma")
+    assert _tagged_urls(config, tmp_path / "a.mkv", mf) == (
+        "https://anyma/bg.jpg",
+        "https://argy/logo.png",
+    )
+
+
+def test_second_file_of_an_artist_in_one_run_gets_the_urls(tmp_path):
+    """The fanart lookup runs once per artist per run; every file is still tagged."""
+    config = _fanart_config()
+    op = FanartOperation(config, tmp_path)
+    first, second = _make_mf(artist="Hardwell"), _make_mf(artist="Hardwell")
+    _run_fanart(op, tmp_path / "a.mkv", first, _FANART_DATA)
+
+    assert op.is_needed(tmp_path / "b.mkv", second) is False
+    assert _tagged_urls(config, tmp_path / "b.mkv", second) == (
+        "https://fanart.tv/bg.jpg",
+        "https://fanart.tv/logo.png",
+    )
 
 
 def test_fanart_op_looks_artists_up_by_their_spotify_link(tmp_path):
