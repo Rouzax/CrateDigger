@@ -759,6 +759,27 @@ def test_full_pipeline_idempotent(tmp_path):
     )
 
 
+_OUTAGE_MARKER = "status=unavailable"
+
+
+def _enrich_until_no_outage(cmd: list[str], attempts: int = 3) -> None:
+    """Run enrich until one run logs no lookup outage, else skip the test.
+
+    COLUMNS is widened so the console never wraps the marker across lines.
+    """
+    env = {**os.environ, "COLUMNS": "1000"}
+    for _ in range(attempts):
+        result = subprocess.run(
+            cmd, check=True, timeout=900, capture_output=True, text=True, env=env
+        )
+        if _OUTAGE_MARKER not in result.stdout + result.stderr:
+            return
+    pytest.skip(
+        f"MusicBrainz or Deezer stayed unavailable for {attempts} enrich runs; "
+        "the library cannot settle, so idempotency cannot be judged"
+    )
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(
     not FULL_PIPELINE,
@@ -817,11 +838,11 @@ def test_full_pipeline_enrich_idempotent(tmp_path):
         check=True,
         timeout=300,
     )
-    subprocess.run(
-        ["cratedigger", "enrich", *cfg_arg, str(library)],
-        check=True,
-        timeout=900,
-    )
+    # A lookup that hits a MusicBrainz or Deezer outage leaves its slot empty
+    # and is retried by the next enrich, which then fills it in. That is the
+    # intended self-heal, but it makes a second enrich after an outage change
+    # tags for reasons unrelated to idempotency, so settle the library first.
+    _enrich_until_no_outage(["cratedigger", "enrich", *cfg_arg, str(library)])
 
     def _hash_sidecars(root: Path) -> dict[str, str]:
         """Hash every non-MKV file under root. MKV is huge; its tags are
@@ -1412,7 +1433,7 @@ def test_identify_console_contract(tmp_path):
 
     Copies fixtures into a scratch dir so originals are not mutated.
     """
-    assert MKV_DIR is not None  # narrowed by module-level pytestmark
+    assert MKV_DIR is not None and COOKIES is not None  # set per module pytestmark
     cratedigger_bin = shutil.which("cratedigger")
     if cratedigger_bin is None:
         pytest.skip("cratedigger console script not on PATH (run 'pip install -e .')")
