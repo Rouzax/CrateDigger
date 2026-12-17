@@ -156,17 +156,18 @@ def artist_cache_folder_key(
 
     Priority: explicit 1001TL slug (off the file tag) -> name resolved via
     dj_cache -> deterministic slugify() fallback. All paths run through
-    folder_slug so the result is Windows-safe.
+    folder_slug so the result is Windows-safe. Never empty: an empty key would
+    resolve to the folder that holds every artist.
     """
     from festival_organizer.normalization import folder_slug, slugify
 
-    if slug:
-        return folder_slug(slug)
+    if slug and (key := folder_slug(slug)):
+        return key
     if dj_cache is not None:
         resolved = dj_cache.slug_for_name(artist_name)
         if resolved:
             return folder_slug(resolved)
-    return slugify(artist_name)
+    return slugify(artist_name) or "unknown"
 
 
 def artist_cache_dir(folder_key: str) -> Path:

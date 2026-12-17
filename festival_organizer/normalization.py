@@ -157,27 +157,35 @@ def _artist_key(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s)
 
 
+# Path separators, characters Windows rejects in a file name, and the pipe that
+# separates entries in the slug tags.
+_SLUG_UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+
+
 def artist_slug_from_name(name: str) -> str:
     """Build a 1001TL-style /artist/ slug from a display name.
 
     Mirrors the 2026 slug form: transliterated, diacritics folded, lowercased,
     whitespace runs turned into single hyphens, punctuation such as ``&`` and
     ``.`` kept (``Matisse & Sadko`` -> ``matisse-&-sadko``, ``Arsnøvä`` ->
-    ``arsnova``). Only used for an artist 1001TL gives no page of its own, so
-    there is no real slug to prefer.
+    ``arsnova``). Characters that cannot be part of a folder name or a
+    pipe-separated tag entry become hyphens (``AC/DC`` -> ``ac-dc``). Only used for
+    an artist 1001TL gives no page of its own, so there is no real slug to
+    prefer.
     """
     s = strip_diacritics(name.translate(_ARTIST_TRANSLIT)).lower()
-    return re.sub(r"\s+", "-", s.strip())
+    return _SLUG_UNSAFE.sub("-", re.sub(r"\s+", "-", s.strip()))
 
 
 def folder_slug(slug: str) -> str:
-    """Make a real 1001TL slug safe as a directory name.
+    """Make a 1001TL slug safe as a single directory name.
 
     Windows silently strips trailing dots/spaces, so a slug like 'fredagain..'
-    must become the folder 'fredagain'. Internal characters of a real slug are
-    already URL-safe, so only the trailing strip is needed.
+    must become the folder 'fredagain'. A real slug needs nothing else, but
+    slugs are also read back from file tags, so separators are replaced to keep
+    the folder inside its parent.
     """
-    return slug.rstrip(" .")
+    return _SLUG_UNSAFE.sub("-", slug).rstrip(" .")
 
 
 def normalize_pipes(text: str) -> str:

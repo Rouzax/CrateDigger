@@ -25,3 +25,9 @@ def test_artist_cache_dir_uses_folder_key():
     d = paths.artist_cache_dir("aboveandbeyond")
     assert d.name == "aboveandbeyond"
     assert d.parent.name == "artists"
+
+
+def test_folder_key_is_never_empty():
+    """An empty key would make the shared artists folder one artist's folder."""
+    assert paths.artist_cache_folder_key("..", slug="..") == "unknown"
+    assert paths.artist_cache_folder_key("Real Name", slug="..") == "realname"
