@@ -192,20 +192,44 @@ def test_canary_dj_profile_flags_cloudflare_challenge_page():
     assert missing == ["cloudflare challenge interstitial"]
 
 
-def test_canary_tracklist_flags_h1_without_artist_anchors():
-    """h1 exists and has an @, but no /dj/ or /artist/ anchors: exactly the
-    failure mode that silently drained ARTISTS tags across the library after
-    the 2026 redesign."""
-    from festival_organizer.tracklists import canary
-
-    html = (
+def _page_with_h1(h1_inner: str) -> str:
+    return (
         "<div class='tlpItem tlpTog'><a href='/artist/x/tracks.html'>x</a></div>"
         "<input id='tl1_cue_seconds'/>"
-        "<h1>Martin Garrix @ <a href='/source/n4qht3/red-rocks/index.html'>Red Rocks</a></h1>"
+        f"<h1>{h1_inner}</h1>"
         "<meta itemprop='genre' content='House'/>"
     )
-    missing = canary.check_tracklist_page(html)
-    assert "h1 artist anchor" in missing
+
+
+def test_canary_tracklist_flags_unrecognised_artist_links_in_h1():
+    """Artist links with a moved href scheme: the failure mode that silently
+    drained ARTISTS tags across the library after the 2026 redesign."""
+    from festival_organizer.tracklists import canary
+
+    html = _page_with_h1(
+        "<a href='/performer/martin-garrix/'>Martin Garrix</a> @ "
+        "<a href='/source/n4qht3/red-rocks/index.html'>Red Rocks</a>"
+    )
+    assert "h1 artist anchor" in canary.check_tracklist_page(html)
+
+
+def test_canary_tracklist_accepts_plain_text_credit_in_h1():
+    """1001TL prints an act that has no artist page as plain text."""
+    from festival_organizer.tracklists import canary
+
+    html = _page_with_h1(
+        "Symphony of Unity @ Arena di Verona, "
+        "<a href='/source/fbxg0m/tomorrowland-around-the-world/index.html'>"
+        "Tomorrowland Around The World</a>"
+    )
+    assert "h1 artist anchor" not in canary.check_tracklist_page(html)
+
+
+def test_canary_tracklist_flags_empty_credit_in_h1():
+    from festival_organizer.tracklists import canary
+
+    html = _page_with_h1(" @ Red Rocks")
+    assert "h1 artist anchor" in canary.check_tracklist_page(html)
 
 
 def test_canary_tracklist_accepts_new_artist_anchor_in_h1():

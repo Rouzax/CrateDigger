@@ -153,7 +153,6 @@ def setup_logging(
             delay=True,
         )
         file_handler.setLevel(logging.DEBUG)
-        file_handler.addFilter(_FileAttributionFilter())
         file_handler.setFormatter(
             logging.Formatter("%(asctime)s %(levelname)s %(name)s%(file)s: %(message)s")
         )
@@ -164,6 +163,9 @@ def setup_logging(
             target=file_handler,
             flushOnClose=True,
         )
+        # On the buffering handler, not its target: a target's filters only run
+        # at flush time, when another file may already be in progress.
+        memory_handler.addFilter(_FileAttributionFilter())
         logger.addHandler(memory_handler)
     except OSError as exc:
         log_path = None

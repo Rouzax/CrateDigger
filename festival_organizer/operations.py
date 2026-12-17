@@ -922,7 +922,7 @@ class AlbumPosterOperation(Operation):
     def _fetch_dj_artwork_from_tracklist(
         self, tracklist_url: str, artist: str
     ) -> Path | None:
-        """Fetch DJ artwork by scraping a 1001TL tracklist page for DJ slugs.
+        """Fetch DJ artwork from the profile of the first DJ credited on a 1001TL tracklist page.
 
         Returns local cached path or None on failure.
         """
@@ -937,7 +937,7 @@ class AlbumPosterOperation(Operation):
             from festival_organizer.tracklists import canary
             from festival_organizer.tracklists.api import (
                 TracklistSession,
-                _extract_dj_slugs,
+                _extract_profile_slugs,
             )
 
             api = TracklistSession()
@@ -948,7 +948,7 @@ class AlbumPosterOperation(Operation):
                 canary.check_tracklist_page(resp.text),
                 tracklist_url,
             )
-            slugs = _extract_dj_slugs(resp.text)
+            slugs = _extract_profile_slugs(resp.text)
             if not slugs:
                 logger.debug(
                     "enrich.dj_artwork_fallback: status=skipped reason=no_slugs"

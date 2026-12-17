@@ -1791,7 +1791,7 @@ def test_album_poster_dj_artwork_fallback_from_tracklist(tmp_path):
     op = AlbumPosterOperation(config=config, library_root=lib)
 
     mock_resp = MagicMock()
-    mock_resp.text = '<a href="/dj/martingarrix/">MG</a>'
+    mock_resp.text = '<h1><a href="/dj/martingarrix/">MG</a> @ X</h1>'
 
     # Mock analyse_file to return our mf (with tracklists_url, no dj_artwork_url)
     with patch("festival_organizer.analyzer.analyse_file", return_value=mf):

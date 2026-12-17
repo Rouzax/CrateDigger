@@ -945,6 +945,7 @@ class TracklistSession:
         h1_el = page_soup.find("h1")
         stage_text = ""
         dj_artists: list[tuple[str, str]] = []
+        dj_slugs: list[str] = []
         sources_by_type: dict[str, list[str]] = {}
         country = ""
         location = ""
@@ -954,6 +955,7 @@ class TracklistSession:
             h1_info = _parse_h1_structure(h1_el.decode_contents())
             stage_text = h1_info["stage_text"]
             dj_artists = h1_info["dj_artists"]
+            dj_slugs = h1_info["profile_slugs"]
             if h1_info.get("country"):
                 country = h1_info["country"]
             if h1_info.get("location"):
@@ -1003,11 +1005,6 @@ class TracklistSession:
 
         # Fetch DJ profiles and populate cache (skip already-cached DJs)
         dj_artwork_url = ""
-        dj_slugs = (
-            [slug for slug, _name in dj_artists]
-            if dj_artists
-            else _extract_dj_slugs(page_soup)
-        )
         dj_name_map = dict(dj_artists)
         if on_progress:
             on_progress(f"Fetching tracklist ({len(dj_slugs)} DJs)")
@@ -1425,7 +1422,10 @@ def _parse_h1_structure(h1_html: str) -> dict:
     """Parse the structured <h1> content from a tracklist page.
 
     Returns dict with:
-        dj_artists: list of (slug, display_name) tuples from /dj/ links before @
+        dj_artists: list of (slug, display_name) tuples from the artist links
+            before @. A credit printed as plain text (an act with no artist
+            page) is one artist with a slug made from its name.
+        profile_slugs: the dj_artists slugs that have an artist page to fetch
         stage_text: str, plain text between @ and first /source/ link
         sources: list of (id, slug, display_name) tuples from /source/ links
         country: str, country parsed from the trailing tail of the h1 (the
@@ -1444,6 +1444,7 @@ def _parse_h1_structure(h1_html: str) -> dict:
         "stage_text": "",
         "sources": [],
         "dj_artists": [],
+        "profile_slugs": [],
         "country": "",
         "location": "",
         "date": "",
@@ -1467,6 +1468,15 @@ def _parse_h1_structure(h1_html: str) -> dict:
         if not m:
             continue
         result["dj_artists"].append((m.group(1), _html_decode(a.get_text(strip=True))))
+    result["profile_slugs"] = [slug for slug, _name in result["dj_artists"]]
+
+    # Only a credit without any link counts as plain text: links of an unknown
+    # form mean the markup changed, which the canary reports. The text is never
+    # split, since nothing tells "A & B" the duo from two artists.
+    if before_soup.find("a") is None:
+        credit = " ".join(before_soup.get_text().split())
+        if credit:
+            result["dj_artists"].append((artist_slug_from_name(credit), credit))
 
     # Source anchors in the after-@ fragment. BS4 gives us the data; a
     # lenient quote-style-agnostic regex over the raw after_at string
@@ -1658,34 +1668,16 @@ def _parse_dj_profile(html: str) -> dict:
     }
 
 
-def _extract_dj_slugs(html) -> list[str]:
-    """Extract DJ slugs from /dj/<slug>/ or /artist/<slug>/tracklists.html links, deduplicated.
+def _extract_profile_slugs(html) -> list[str]:
+    """Return the slugs of the credited DJs that have an artist page.
 
-    Accepts raw HTML or an already-parsed BeautifulSoup so export_tracklist
-    can share one parse with the other tracklist-page parsers.
-
-    The new form is restricted to the tracklists.html leaf on purpose: this
-    is a page-wide fallback used when the h1 gave no DJs, and track rows
-    link performers with the tracks.html leaf, which must not be promoted
-    to DJs.
+    Reads the h1 only: track rows link featured artists with the same
+    tracklists.html leaf, so a page-wide search would promote them to DJs.
     """
-    soup = _to_soup(html)
-    slugs: list[str] = []
-    seen: set[str] = set()
-    for a in soup.select('a[href^="/dj/"], a[href^="/artist/"]'):
-        href_raw = a.get("href", "")
-        href = href_raw if isinstance(href_raw, str) else ""
-        m = re.match(r"/dj/([^/]+)/(?:index\.html)?$", href) or re.match(
-            r"/artist/([^/]+)/tracklists\.html$", href
-        )
-        if not m:
-            continue
-        slug = m.group(1)
-        if slug in seen:
-            continue
-        seen.add(slug)
-        slugs.append(slug)
-    return slugs
+    h1_el = _to_soup(html).find("h1")
+    if h1_el is None:
+        return []
+    return _parse_h1_structure(h1_el.decode_contents())["profile_slugs"]
 
 
 def _to_soup(value):

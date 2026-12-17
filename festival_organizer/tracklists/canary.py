@@ -83,15 +83,17 @@ def check_tracklist_page(html: str) -> list[str]:
     if h1_el is None:
         missing.append("h1 element")
     elif "@" in h1_el.get_text():
-        # The before-@ fragment must link the DJs (/dj/ pre-2026, /artist/
-        # after the redesign). An h1 with an @ but no artist anchor is the
-        # exact shape that silently cleared ARTISTS tags library-wide when
-        # the 2026 redesign landed.
-        has_artist_anchor = any(
-            str(a.get("href", "")).startswith(("/dj/", "/artist/"))
-            for a in h1_el.select("a")
+        # The before-@ fragment credits the DJs: links (/dj/ pre-2026,
+        # /artist/ after the redesign), or plain text for an act with no
+        # artist page. Links of neither form, or no credit at all, would
+        # silently clear the ARTISTS tags.
+        credit = _soup(h1_el.decode_contents().split("@", 1)[0])
+        links = credit.select("a")
+        recognised = any(
+            str(a.get("href", "")).startswith(("/dj/", "/artist/")) for a in links
         )
-        if not has_artist_anchor:
+        plain_text = not links and bool(credit.get_text(strip=True))
+        if not recognised and not plain_text:
             missing.append("h1 artist anchor")
 
     if has_rows:
