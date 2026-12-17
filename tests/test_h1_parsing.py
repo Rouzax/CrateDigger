@@ -343,3 +343,47 @@ def test_h1_artist_hrefs_after_at_are_not_djs():
     )
     result = _parse_h1_structure(h1)
     assert result["dj_artists"] == [("tiesto", "Tiësto")]
+
+
+# --- Plain-text artist credits (act without an artist page) ---
+
+PAGELESS_H1 = (
+    " Symphony of Unity @ Arena di Verona, "
+    '<a href="/source/fbxg0m/tomorrowland-around-the-world/index.html">'
+    "Tomorrowland Around The World</a>, Italy 2026-09-25 "
+)
+
+
+def test_h1_plain_text_credit_is_the_artist():
+    result = _parse_h1_structure(PAGELESS_H1)
+    assert result["dj_artists"] == [("symphony-of-unity", "Symphony of Unity")]
+    assert result["stage_text"] == "Arena di Verona"
+    assert result["country"] == "Italy"
+
+
+def test_h1_plain_text_credit_is_never_split():
+    h1 = PAGELESS_H1.replace("Symphony of Unity", "Foo &amp; Bar vs. Baz")
+    result = _parse_h1_structure(h1)
+    assert result["dj_artists"] == [("foo-&-bar-vs.-baz", "Foo & Bar vs. Baz")]
+
+
+def test_h1_plain_text_credit_has_no_profile_page():
+    assert _parse_h1_structure(PAGELESS_H1)["profile_slugs"] == []
+
+
+def test_h1_linked_credit_has_profile_pages():
+    h1 = (
+        '<a href="/artist/a/tracklists.html">A</a> &amp; '
+        '<a href="/artist/b/tracklists.html">B</a> @ X'
+    )
+    assert _parse_h1_structure(h1)["profile_slugs"] == ["a", "b"]
+
+
+def test_h1_unrecognised_link_is_not_taken_as_plain_text():
+    """A moved link scheme must stay visible to the canary, not become a credit."""
+    h1 = '<a href="/performer/a/">A</a> &amp; <a href="/performer/b/">B</a> @ X'
+    assert _parse_h1_structure(h1)["dj_artists"] == []
+
+
+def test_h1_empty_credit_gives_no_artist():
+    assert _parse_h1_structure(" @ Mainstage 2026-01-01")["dj_artists"] == []

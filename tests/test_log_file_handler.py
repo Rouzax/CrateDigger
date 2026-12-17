@@ -249,6 +249,34 @@ def test_file_attribution_appears_in_log_output(tmp_path):
         ctx.__exit__(None, None, None)
 
 
+def test_file_attribution_is_the_file_active_when_logged(tmp_path):
+    """Buffered records keep their own file, not the one active at flush time."""
+    from festival_organizer.log import _file_var
+
+    ctx, mock_paths = _patch_paths(tmp_path)
+    try:
+        _reset_logger()
+        log_path = setup_logging(verbose=False, debug=False, command="organize")
+        logger = logging.getLogger("festival_organizer.sample")
+
+        _file_var.set("first.mkv")
+        logger.info("marker-one")
+        _file_var.set("second.mkv")
+        logger.info("marker-two")
+        _find_memory_handler().flush()
+
+        lines = Path(log_path).read_text(encoding="utf-8").splitlines()
+        attributed = {
+            marker: next(line for line in lines if marker in line)
+            for marker in ("marker-one", "marker-two")
+        }
+        assert "[first.mkv]" in attributed["marker-one"]
+        assert "[second.mkv]" in attributed["marker-two"]
+    finally:
+        _file_var.set("")
+        ctx.__exit__(None, None, None)
+
+
 def test_file_attribution_empty_when_unset(tmp_path):
     """When no file context is active, the bracket field is absent."""
     from festival_organizer.log import _file_var

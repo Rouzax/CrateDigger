@@ -13,8 +13,8 @@ from festival_organizer.tracklists.api import (
     AuthenticationError,
     TracklistError,
     TracklistSession,
-    _extract_dj_slugs,
     _extract_genres,
+    _extract_profile_slugs,
     _html_decode,
     _is_rate_limited,
     _maximize_artwork_url,
@@ -381,88 +381,28 @@ def test_extract_genres_survives_intervening_attribute():
     assert _extract_genres(html) == ["Trance"]
 
 
-# --- DJ slug extraction ---
+# --- Profile slugs for artwork ---
 
 
-def test_extract_dj_slugs():
-    html = """<a href="/dj/martingarrix/">MG</a>
-    <a href="/dj/alesso/">A</a>
-    <a href="/dj/martingarrix/">MG</a>"""
-    slugs = _extract_dj_slugs(html)
-    assert slugs == ["martingarrix", "alesso"]
-
-
-def test_extract_dj_slugs_index_html():
-    """Real 1001TL pages use /dj/slug/index.html links."""
-    html = """<a href="/dj/afrojack/index.html" class="notranslate">AFROJACK</a>
-    <a href="/dj/nlw/index.html">NLW</a>
-    <a href="/dj/afrojack/index.html">AFROJACK</a>"""
-    slugs = _extract_dj_slugs(html)
-    assert slugs == ["afrojack", "nlw"]
-
-
-def test_extract_dj_slugs_new_artist_hrefs():
-    """2026 redesign: DJ links are /artist/{slug}/tracklists.html."""
+def test_extract_profile_slugs_reads_the_h1_credit():
     html = (
-        '<div><a href="/artist/martin-garrix/tracklists.html">Martin Garrix</a>'
-        '<a href="/artist/alesso/tracklists.html">Alesso</a>'
-        '<a href="/artist/martin-garrix/tracklists.html">dup</a>'
-        '<a href="/source/n4qht3/red-rocks-amphitheatre/index.html">venue</a></div>'
+        '<h1><a href="/artist/martin-garrix/tracklists.html">Martin Garrix</a> &amp; '
+        '<a href="/dj/alesso/index.html">Alesso</a> @ X</h1>'
     )
-    assert _extract_dj_slugs(html) == ["martin-garrix", "alesso"]
+    assert _extract_profile_slugs(html) == ["martin-garrix", "alesso"]
 
 
-def test_extract_dj_slugs_ignores_track_row_leaf():
-    """Track rows use the tracks.html leaf; performers are not DJs."""
+def test_extract_profile_slugs_ignores_artists_outside_the_h1():
+    """A "ft." vocalist's row link uses the same tracklists.html leaf as a DJ."""
     html = (
-        '<a href="/artist/martin-garrix/tracklists.html">MG</a>'
-        '<a href="/artist/some-performer/tracks.html">perf</a>'
+        "<h1>Symphony of Unity @ Arena di Verona</h1>"
+        '<span>ft. John Martin <a href="/artist/john-martin/tracklists.html"></a></span>'
     )
-    assert _extract_dj_slugs(html) == ["martin-garrix"]
+    assert _extract_profile_slugs(html) == []
 
 
-def test_extract_dj_slugs_group():
-    """Group DJs like DVLM have group slug first, then individual members."""
-    html = """<a href="/dj/dimitrivegasandlikemike/index.html">Dimitri Vegas &amp; Like Mike</a>
-    <a href="/dj/dimitrivegas/index.html">Dimitri Vegas</a>
-    <a href="/dj/likemike/index.html">Like Mike</a>"""
-    slugs = _extract_dj_slugs(html)
-    assert slugs[0] == "dimitrivegasandlikemike"
-    assert len(slugs) == 3
-
-
-def test_extract_dj_slugs_mixed_formats():
-    """Mix of trailing-slash and index.html link formats."""
-    html = """<a href="/dj/tiesto/">Tiesto</a>
-    <a href="/dj/martingarrix/index.html">Martin Garrix</a>"""
-    slugs = _extract_dj_slugs(html)
-    assert slugs == ["tiesto", "martingarrix"]
-
-
-def test_extract_dj_slugs_empty():
-    assert _extract_dj_slugs("<html>no djs</html>") == []
-
-
-def test_extract_dj_slugs_survives_single_quoted_href():
-    """BS4 migration: real 1001TL markup uses double quotes but nothing
-    stops a future template engine from switching to single quotes.
-    The old regex required exact double-quote delimiters."""
-    html = "<a href='/dj/carl-cox/index.html'>Carl Cox</a>"
-    slugs = _extract_dj_slugs(html)
-    assert slugs == ["carl-cox"]
-
-
-def test_extract_dj_slugs_ignores_unrelated_links_with_dj_in_path():
-    """The regex matches any 'href=\"/dj/...' substring and rejects longer
-    paths only by the closing quote. A more forgiving match would risk
-    false positives. Confirm BS4 still picks up clean /dj/<slug>/ anchors
-    and ignores /dj/<slug>/something/else/ paths."""
-    html = """
-    <a href="/dj/tiesto/index.html">Tiesto</a>
-    <a href="/dj/tiesto/tracklists/2025/">Tiesto 2025 tracklists</a>
-    """
-    slugs = _extract_dj_slugs(html)
-    assert slugs == ["tiesto"]
+def test_extract_profile_slugs_without_h1():
+    assert _extract_profile_slugs("<html>no h1</html>") == []
 
 
 # --- _parse_h1_structure ---
@@ -1096,49 +1036,33 @@ def test_export_tracklist_invokes_on_progress_with_dj_count():
     assert "DJ" in calls[0]
 
 
-def test_export_tracklist_callback_counts_dj_slugs_not_just_dj_artists(monkeypatch):
-    """When dj_artists is empty but the dj_slugs fallback finds DJs on the
-    page, the callback must report the dj_slugs count (which drives the
-    actual fetch loop), not zero.
-    """
-    from festival_organizer.tracklists import api as api_module
-
-    # Fallback path: parse finds no h1 DJ artists, but _extract_dj_slugs
-    # picks up links elsewhere on the page.
-    monkeypatch.setattr(
-        api_module,
-        "_extract_dj_slugs",
-        lambda html: ["dj-one", "dj-two", "dj-three"],
+def test_export_tracklist_pageless_credit_fetches_no_profile():
+    """An act without an artist page is tagged, and a featured vocalist linked
+    in a track row supplies neither its artwork nor a DJ cache entry."""
+    html = (
+        "<html><body><a href='/logout.html'>x</a>"
+        "<h1>Symphony of Unity @ Arena di Verona 2026-09-25</h1>"
+        '<span>ft. John Martin <a href="/artist/john-martin/tracklists.html"></a></span>'
+        "</body></html>"
     )
-
-    # Force h1 parser to yield empty dj_artists so the fallback branch runs.
-    original_parse_h1 = api_module._parse_h1_structure
-
-    def _parse_h1_no_djs(h1_html: str) -> dict:
-        info = original_parse_h1(h1_html)
-        info["dj_artists"] = []
-        return info
-
-    monkeypatch.setattr(api_module, "_parse_h1_structure", _parse_h1_no_djs)
-
-    page_html = _ARMIN_MARLON_FIXTURE.read_text(encoding="utf-8")
-    session = TracklistSession()
-
-    calls: list[str] = []
-    with patch.object(
-        session, "_request", side_effect=_build_export_mock_responses(page_html)
+    dj_cache = MagicMock()
+    session = TracklistSession(dj_cache=dj_cache)
+    with (
+        patch.object(
+            session, "_request", side_effect=_build_export_mock_responses(html)
+        ),
+        patch.object(
+            session,
+            "_fetch_dj_profile",
+            return_value={"artwork_url": "https://x/y.jpg"},
+        ) as fetch,
     ):
-        with patch.object(
-            session, "_fetch_dj_profile", return_value={"artwork_url": ""}
-        ):
-            session.export_tracklist(
-                "abc123",
-                on_progress=lambda msg: calls.append(msg),
-            )
+        export = session.export_tracklist("abc123")
 
-    assert len(calls) == 1
-    assert "3" in calls[0]  # reflects dj_slugs count, not dj_artists
-    assert "DJ" in calls[0]
+    assert export.dj_artists == [("symphony-of-unity", "Symphony of Unity")]
+    assert export.dj_artwork_url == ""
+    fetch.assert_not_called()
+    dj_cache.put.assert_not_called()
 
 
 def test_export_tracklist_no_callback_does_not_crash():

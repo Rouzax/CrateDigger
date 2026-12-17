@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- A set whose only 1001Tracklists event is a virtual event (`Tomorrowland Around The World`) now gets that event as its festival, as concerts and event promoters already did. Before, no festival was written and the file could end up unclassified. A linked festival still wins.
+
+### Fixed
+
+- A set by an act that has no artist page on 1001Tracklists (`Symphony of Unity`) now gets its artist tags. The tracklist title prints such a name as plain text instead of a link, and `identify` read only links, so the artist fell back to the file name and a `missing=['h1 artist anchor']` warning appeared. The name is kept whole, never split. The warning now appears only when the title has artist links in an unknown form, or no artist at all.
+
+- `identify` and `enrich` no longer take the DJ photo from a guest vocalist. When the title gave no DJ, they used the first artist link anywhere on the page, so the Symphony of Unity set got John Martin's photo, and he was added to the DJ cache under the name `john-martin`. Run `identify` on an affected file again to correct its tags.
+
+- Lines in the log file now name the file they belong to. Lines are written in batches, and each batch was labelled with the file being processed at the time of writing.
+
 ## [0.38.0] - 2026-12-12
 
 ### Changed

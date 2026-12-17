@@ -161,6 +161,32 @@ def test_promote_event_promoter_to_festival(tmp_path):
     assert "Event Promoter" not in groups
 
 
+def test_promote_virtual_event_to_festival(tmp_path):
+    cache = SourceCache(cache_path=tmp_path / "sc.json")
+    cache.put(
+        "fbxg0m",
+        {
+            "name": "Tomorrowland Around The World",
+            "slug": "tomorrowland-around-the-world",
+            "type": "Virtual Event",
+            "country": "",
+        },
+    )
+    groups = cache.group_by_type(["fbxg0m"])
+    assert groups == {"Open Air / Festival": ["Tomorrowland Around The World"]}
+
+
+def test_virtual_event_not_promoted_beside_a_festival(tmp_path):
+    cache = SourceCache(cache_path=tmp_path / "sc.json")
+    for sid, name, stype in (
+        ("a", "Tomorrowland", "Open Air / Festival"),
+        ("b", "Tomorrowland Around The World", "Virtual Event"),
+    ):
+        cache.put(sid, {"name": name, "slug": sid, "type": stype, "country": ""})
+    groups = cache.group_by_type(["a", "b"])
+    assert groups["Open Air / Festival"] == ["Tomorrowland"]
+
+
 def test_no_promotion_when_festival_exists(tmp_path):
     cache = SourceCache(cache_path=tmp_path / "sc.json")
     cache.put(

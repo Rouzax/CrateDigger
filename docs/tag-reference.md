@@ -50,9 +50,9 @@ Written by `identify`.
 | `CRATEDIGGER_1001TL_YOUTUBE_ID` | YouTube id of the source video this file was chaptered against. Recorded so that re-enriching a renamed file (one whose `[youtubeid]` suffix was stripped) still selects the right source on a multi-source tracklist. Written for both single- and multi-source matches. | `dQw4w9WgXcQ` |
 | `CRATEDIGGER_1001TL_DATE` | Event date from 1001Tracklists | `2025-10-25` |
 | `CRATEDIGGER_1001TL_GENRES` | Top 5 most frequent per-track genres, pipe-separated. Compound 1001Tracklists labels are normalized to a compact slash (`Dance/Electro Pop`, not `Dance / Electro Pop`); they are single genres, never split. | `Techno\|Trance\|Hard Dance` |
-| `CRATEDIGGER_1001TL_DJ_ARTWORK` | URL to the DJ photo on the tracklist page | `https://...` |
+| `CRATEDIGGER_1001TL_DJ_ARTWORK` | URL to the photo of the first DJ credited in the tracklist title. Not written when that act has no 1001Tracklists artist page | `https://...` |
 | `CRATEDIGGER_1001TL_STAGE` | Stage name if listed | `Two Is One` |
-| `CRATEDIGGER_1001TL_FESTIVAL` | Festival display name when the source is a festival | `Amsterdam Music Festival` |
+| `CRATEDIGGER_1001TL_FESTIVAL` | Festival display name when the source is a festival. When no festival is linked, a concert, event promoter, or virtual event source is used instead | `Amsterdam Music Festival` |
 | `CRATEDIGGER_1001TL_VENUE` | Venue display name | `Johan Cruijff ArenA` |
 | `CRATEDIGGER_1001TL_EVENT` | Event or conference display name | `Amsterdam Dance Event` |
 | `CRATEDIGGER_1001TL_COUNTRY` | Country of the event: the one the tracklist title ends in, else the festival or venue source's country | `Netherlands` |
