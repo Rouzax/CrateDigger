@@ -633,6 +633,7 @@ def test_fanart_op_needed_when_logo_missing(tmp_path):
     from festival_organizer.operations import FanartOperation
 
     config = MagicMock()
+    config.dj_cache = None
     config.fanart_enabled = True
     config.fanart_project_api_key = "key"
     op = FanartOperation(config, library_root=tmp_path, force=False)
@@ -652,6 +653,7 @@ def test_fanart_op_deduplicates_artists(tmp_path):
     from festival_organizer.operations import FanartOperation
 
     config = MagicMock()
+    config.dj_cache = None
     config.fanart_enabled = True
     config.fanart_project_api_key = "key"
     op = FanartOperation(config, library_root=tmp_path, force=False)
