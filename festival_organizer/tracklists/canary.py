@@ -154,12 +154,15 @@ def check_source_info(html: str) -> list[str]:
     The cRow > mtb5 div carries the source type (Festival, Club, etc.)
     and the flags/*.png img carries the country alt text. Both are the
     defining data for festival-organizer's source routing, so either
-    being absent is worth surfacing.
+    being absent is worth surfacing. A virtual event has no country, so its
+    page carries no flag.
     """
     soup = _soup(html)
     missing: list[str] = []
-    if soup.select_one("div.cRow > div.mtb5") is None:
+    type_el = soup.select_one("div.cRow > div.mtb5")
+    if type_el is None:
         missing.append("source type mtb5 div")
-    if soup.select_one('img[src*="flags/"]') is None:
+    is_virtual = type_el is not None and type_el.get_text(strip=True) == "Virtual Event"
+    if not is_virtual and soup.select_one('img[src*="flags/"]') is None:
         missing.append("country flag img")
     return missing

@@ -74,7 +74,11 @@ from festival_organizer.tracklists.chapters import (
     strip_chapter_label,
     supplement_chapters_from_tracks,
 )
-from festival_organizer.tracklists.overlays import AssembledChapter, assemble
+from festival_organizer.tracklists.overlays import (
+    AssembledChapter,
+    assemble,
+    has_linked_artists,
+)
 from festival_organizer.tracklists.players import (
     partition_lines_by_player,
     select_player,
@@ -1110,7 +1114,12 @@ def _fetch_and_embed(
             # Self-heal: legacy files enriched before 0.9.9 lack TTV=30
             # per-chapter tags. Detect and route through the full embed path
             # so they get populated on next run without requiring a flag.
-            missing_chapter_tags = not has_chapter_tags(filepath)
+            # The tag looked for is the per-chapter artist list, so a tracklist
+            # without any linked artist never has it; chapter_tags_need_refresh
+            # covers the title and genre tags of such a file.
+            missing_chapter_tags = has_linked_artists(
+                assembled
+            ) and not has_chapter_tags(filepath)
             # Second self-heal: files enriched before 0.12.4 only carry
             # CRATEDIGGER_1001TL_ARTISTS, not the companion _DISPLAY/_SLUGS
             # album-level tags. Force a re-embed using the stored URL so the

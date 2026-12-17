@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - `identify` and `enrich` no longer take the DJ photo from a guest vocalist. When the title gave no DJ, they used the first artist link anywhere on the page, so the Symphony of Unity set got John Martin's photo, and he was added to the DJ cache under the name `john-martin`. Run `identify` on an affected file again to correct its tags.
 
+- `identify` no longer rewrites a file on every run when none of its chapters has an artist linked on 1001Tracklists. Such a file now shows as `up-to-date` when nothing changed.
+
+- The page of a virtual event no longer triggers a `missing=['country flag img']` warning. Virtual events have no country.
+
 - Lines in the log file now name the file they belong to. Lines are written in batches, and each batch was labelled with the file being processed at the time of writing.
 
 ## [0.38.0] - 2026-12-12

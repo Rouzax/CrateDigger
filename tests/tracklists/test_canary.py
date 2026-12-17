@@ -172,6 +172,17 @@ def test_canary_source_info_flags_missing_country_flag():
     assert "country flag img" in missing
 
 
+def test_canary_source_info_accepts_virtual_event_without_flag():
+    """A virtual event takes place in no country, so its page has no flag."""
+    from festival_organizer.tracklists import canary
+
+    html = """
+    <div class="h">Tomorrowland Around The World</div>
+    <div class="cRow"><div class="mtb5">Virtual Event</div></div>
+    """
+    assert canary.check_source_info(html) == []
+
+
 CHALLENGE_HTML = (
     '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>'
     '<h1 class="fontL flex c">Please wait, you will be forwarded to the requested page</h1>'
