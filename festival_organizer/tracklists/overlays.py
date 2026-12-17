@@ -256,6 +256,16 @@ class AssembledChapter:
     language: str = "eng"
 
 
+def has_linked_artists(assembled: list[AssembledChapter]) -> bool:
+    """Return True when any chapter has an artist to write as a chapter tag."""
+    return any(
+        track.artist_slugs
+        for ac in assembled
+        for track in (ac.primary, *ac.contributors)
+        if track is not None
+    )
+
+
 def assemble(
     anchors: list[Chapter],
     anchor_tracks: dict[int, Track],

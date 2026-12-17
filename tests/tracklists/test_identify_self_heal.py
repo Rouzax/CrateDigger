@@ -819,3 +819,43 @@ def test_fetch_and_embed_tracklist_date_wins_over_export_date(tmp_path):
     # contract is that tracklist_date wins when both are present. Assert the
     # effective value that propagated (not None, not empty).
     assert captured["tracklist_date"] == "2025-10-24"
+
+
+def _identify_without_linked_artists(tmp_path, *, need_refresh: bool):
+    """Identify a file whose chapters carry no artist tag, for a tracklist
+    whose rows link no artist. Returns (status, embed_chapters mock)."""
+    mocks = _patch_identify_internals(
+        has_chapter_tags=MagicMock(return_value=False),
+        chapter_tags_need_refresh=MagicMock(return_value=need_refresh),
+    )
+    session = _make_session()
+    for track in session.export_tracklist.return_value.tracks:
+        track.artist_slugs = []
+    fake = tmp_path / "x.mkv"
+    fake.write_bytes(b"")
+    with patch.multiple("festival_organizer.tracklists.cli_handler", **mocks):
+        status, _, _ = _fetch_and_embed(
+            session,
+            "https://x",
+            fake,
+            _make_config(),
+            preview=False,
+            quiet=True,
+            language="eng",
+            tracklist_id="abc",
+        )
+    return status, mocks["embed_chapters"]
+
+
+def test_up_to_date_when_no_chapter_has_a_linked_artist(tmp_path):
+    """No artist tag is expected, so its absence is not a reason to re-embed."""
+    status, embed = _identify_without_linked_artists(tmp_path, need_refresh=False)
+    assert status == "up_to_date"
+    embed.assert_not_called()
+
+
+def test_chapter_tags_still_populated_when_no_chapter_has_a_linked_artist(tmp_path):
+    """Title or genre tags that are missing or out of date are still written."""
+    status, embed = _identify_without_linked_artists(tmp_path, need_refresh=True)
+    assert status == "updated"
+    embed.assert_called_once()
