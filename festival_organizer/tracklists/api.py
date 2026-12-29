@@ -1222,6 +1222,9 @@ class TracklistSession:
         """(event or venue name, image address) for the pages a tracklist links to."""
         from bs4 import BeautifulSoup
 
+        # The address comes from a video's tags, so it can be anything.
+        if not tracklist_url.startswith(f"{BASE_URL}/tracklist/"):
+            return []
         self.throttle()
         page = self._request("GET", tracklist_url, max_retries=2).text
         h1 = BeautifulSoup(page, "html.parser").find("h1")

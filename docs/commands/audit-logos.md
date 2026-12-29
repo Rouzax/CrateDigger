@@ -63,7 +63,7 @@ If the picture does not open by itself, open the file shown after `Preview:`. Th
 
 Look closely before you choose: some pages have a cropped picture, a very dark logo, or the logo of a related event.
 
-**What you need:** a terminal, and your 1001Tracklists login (see [Configuration](../configuration.md)). Without a login you can still enter website addresses. SVG images and images smaller than 150 pixels are not offered.
+**What you need:** a terminal, and your 1001Tracklists login (see [Configuration](../configuration.md)). Without a login you can still enter website addresses. SVG images, images smaller than 150 pixels and very long, narrow images are not offered.
 
 **What it saves:** the chosen image goes into the user-level folder below, so every library can use it. An existing logo is never replaced. Your videos, tags and existing posters do not change; at the end the command prints how to redraw the posters.
 

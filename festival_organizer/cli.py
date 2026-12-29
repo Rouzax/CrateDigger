@@ -1647,6 +1647,10 @@ def _run_kodi_sync(
             console.print(f"[yellow]Kodi sync failed: {e}[/yellow]")
 
 
+# Sets routed by a place; the others use artist artwork and have no logo.
+PLACE_KINDS = ("festival", "venue", "location")
+
+
 def _collect_place_displays(
     analyzed: list[tuple[Path, MediaFile]], config: Config
 ) -> dict[str, tuple[str, str]]:
@@ -1659,7 +1663,7 @@ def _collect_place_displays(
     """
     found: dict[str, tuple[str, str]] = {}
     for _fp, mf in analyzed:
-        if mf.place_kind in ("festival", "venue", "location") and mf.place:
+        if mf.place_kind in PLACE_KINDS and mf.place:
             display = config.get_place_display(mf.place, mf.edition)
             found[display] = (mf.place, mf.edition)
     return found
@@ -1682,7 +1686,8 @@ def _run_logo_suggestions(
     for _fp, mf in sorted(
         analyzed, key=lambda x: (bool(x[1].tracklists_url), x[1].year)
     ):
-        places[config.get_place_display(mf.place, mf.edition)] = mf
+        if mf.place_kind in PLACE_KINDS:
+            places[config.get_place_display(mf.place, mf.edition)] = mf
 
     session = TracklistSession()
 

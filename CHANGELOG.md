@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - `audit-logos` no longer lists a festival edition as missing a logo when its posters use the logo of the main festival (`Dreamstate Australia` with the `Dreamstate` logo). Such editions have their own list now, and the main festival's logo folder is no longer called unmatched.
 - `enrich` no longer deletes a stored artist photo before the new one has arrived. When Deezer or 1001Tracklists does not answer, or answers with something that is not a photo, the old photo stays.
+- The 1001Tracklists password is no longer shown while you type it.
 
 ## [0.38.1] - 2026-12-17
 

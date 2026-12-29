@@ -16,9 +16,11 @@ import io
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -41,6 +43,11 @@ logger = logging.getLogger(__name__)
 MAX_BYTES = 5_000_000
 MIN_SIDE = 150
 MAX_CANDIDATES = 4
+MAX_ATTEMPTS = 10
+MAX_REDIRECTS = 5
+MAX_SECONDS = 30
+MAX_RATIO = 10
+MAX_PIXELS = 40_000_000
 EXTENSIONS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 
 
@@ -49,38 +56,53 @@ def _skipped(url: str, reason: str) -> None:
 
 
 def download(url: str) -> tuple[bytes, str] | None:
-    """Fetch url over https; its content and final address, or None."""
-    if not url.startswith("https://"):
-        _skipped(url, "not_https")
-        return None
+    """Fetch url; its content and final address, or None.
+
+    Every address on the way must be https, and is checked before it is contacted.
+    """
+    deadline = time.monotonic() + MAX_SECONDS
     try:
-        with requests.get(
-            url, headers={"User-Agent": USER_AGENT}, timeout=15, stream=True
-        ) as resp:
-            resp.raise_for_status()
-            if not resp.url.startswith("https://"):
+        for _hop in range(MAX_REDIRECTS):
+            if not url.startswith("https://"):
                 _skipped(url, "not_https")
                 return None
-            body = b""
-            for chunk in resp.iter_content(65536):
-                body += chunk
-                if len(body) > MAX_BYTES:
-                    _skipped(url, "too_large")
-                    return None
-            return body, resp.url
-    except (requests.RequestException, UnicodeError) as e:
+            with requests.get(
+                url,
+                headers={"User-Agent": USER_AGENT},
+                timeout=15,
+                stream=True,
+                allow_redirects=False,
+            ) as resp:
+                if resp.is_redirect:
+                    url = urljoin(url, resp.headers["location"])
+                    continue
+                resp.raise_for_status()
+                body = b""
+                for chunk in resp.iter_content(65536):
+                    body += chunk
+                    if len(body) > MAX_BYTES or time.monotonic() > deadline:
+                        _skipped(url, "too_large_or_slow")
+                        return None
+                return body, url
+        _skipped(url, "too_many_redirects")
+    except (requests.RequestException, ValueError) as e:
         _skipped(url, type(e).__name__)
-        return None
+    return None
 
 
 def image_extension(data: bytes) -> str:
     """File extension for a usable logo image, or "" when it cannot serve as one."""
     try:
-        with Image.open(io.BytesIO(data)) as img:
-            img.load()
-            if max(img.size) < MIN_SIDE:
+        with Image.open(io.BytesIO(data), formats=list(EXTENSIONS)) as img:
+            width, height = img.size
+            if (
+                max(width, height) < MIN_SIDE
+                or max(width, height) > MAX_RATIO * min(width, height)
+                or width * height > MAX_PIXELS
+            ):
                 return ""
-            return EXTENSIONS.get(img.format or "", "")
+            alpha = img.convert("RGBA").getchannel("A").getextrema()
+            return "" if alpha == (0, 0) else EXTENSIONS.get(img.format or "", "")
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         return ""
 
@@ -112,7 +134,12 @@ def website_image_urls(html: str, base_url: str) -> list[str]:
     found += [str(e.get("href") or "") for e in soup.select(touch)]
     share = soup.select('meta[property="og:image"]')
     found += [str(e.get("content") or "") for e in share]
-    ordered = [urljoin(base_url, u) for u in found if u]
+    ordered = []
+    for url in found:
+        # A malformed address must not cost the others.
+        with contextlib.suppress(ValueError):
+            if url:
+                ordered.append(urljoin(base_url, url))
     return list(dict.fromkeys(ordered))
 
 
@@ -126,7 +153,7 @@ def fetch_website_images(url: str) -> list[str]:
 
 def save_logo(logo_dir: Path, place: str, data: bytes) -> Path:
     """Store data as the place's logo; refuses to replace one that is there."""
-    if not place or place in (".", "..") or "/" in place or "\\" in place:
+    if place in ("", ".", "..") or re.search(r'[<>:"/\\|?*]', place):
         raise ValueError(f"not usable as a folder name: {place}")
     folder = logo_dir / place
     if any((folder / f"logo.{ext}").exists() for ext in ("jpg", "jpeg", "png", "webp")):
@@ -206,7 +233,7 @@ def _read_never(state_file: Path) -> set[str]:
 def _collect(found: list[tuple[str, str]]) -> list[tuple[str, bytes]]:
     """Download (label, address) pairs; usable, different images only."""
     out: list[tuple[str, bytes]] = []
-    for label, url in found:
+    for label, url in found[:MAX_ATTEMPTS]:
         if len(out) == MAX_CANDIDATES:
             break
         got = download(url)

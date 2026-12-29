@@ -23,6 +23,7 @@ Logging:
     See docs/logging.md for full guidelines.
 """
 
+import getpass
 import logging
 import re
 import sys
@@ -1330,7 +1331,8 @@ def _get_credentials(config: Config) -> tuple[str, str]:
     if not email:
         try:
             email = input("1001Tracklists email: ").strip()
-            password = input("1001Tracklists password: ").strip()
+            if email:
+                password = getpass.getpass("1001Tracklists password: ").strip()
         except (EOFError, KeyboardInterrupt):
             pass
 

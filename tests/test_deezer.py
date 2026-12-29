@@ -114,11 +114,17 @@ def test_an_answer_without_the_artist_is_no_answer(body):
             deezer_artist(145050)
 
 
-def test_an_answer_without_releases_is_no_answer():
+@pytest.mark.parametrize("body", [{}, {"data": None}, {"data": [None]}])
+def test_an_answer_without_releases_is_no_answer(body):
     artist = {"id": 145050, "picture_xl": _picture(PHOTO_ID)}
-    with patch("festival_organizer.deezer.requests.get", return_value=_resp({})):
+    with patch("festival_organizer.deezer.requests.get", return_value=_resp(body)):
         with pytest.raises(DeezerError):
             photo_url(artist)
+
+
+def test_an_artist_without_a_picture_field_is_no_answer():
+    with pytest.raises(DeezerError):
+        photo_url({"id": 145050})
 
 
 def test_unknown_artist_is_none():

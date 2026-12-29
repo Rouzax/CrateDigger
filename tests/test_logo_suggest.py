@@ -59,6 +59,12 @@ def test_event_logos_follow_the_tracklist_heading(tmp_path, monkeypatch):
     ]
 
 
+def test_a_foreign_stored_address_is_not_contacted(tmp_path, monkeypatch):
+    session = TracklistSession(cookie_cache_path=tmp_path / "c.json")
+    monkeypatch.setattr(session, "_request", lambda *_a, **_k: pytest.fail("asked"))
+    assert session.fetch_event_logos("https://example.org/tracklist/x/") == []
+
+
 def test_website_images_in_order_without_duplicates():
     html = """
     <link rel="icon" href="/favicon.ico">
@@ -93,9 +99,26 @@ def test_only_usable_images_pass(data, ext):
     assert ls.image_extension(data) == ext
 
 
+def test_extreme_images_do_not_pass():
+    assert ls.image_extension(image("PNG", (2000, 1))) == ""
+    buf = io.BytesIO()
+    Image.new("RGBA", (300, 300), (0, 0, 0, 0)).save(buf, "PNG")
+    assert ls.image_extension(buf.getvalue()) == ""
+
+
+def test_a_malformed_address_does_not_cost_the_others():
+    html = """<link rel="apple-touch-icon" href="https://[broken/x.png">
+    <meta property="og:image" content="/share.jpg">"""
+    assert ls.website_image_urls(html, "https://example.org/") == [
+        "https://example.org/share.jpg"
+    ]
+    assert ls.download("https://[broken/x.png") is None
+
+
 class FakeResponse:
-    def __init__(self, body: bytes, url: str):
-        self.body, self.url, self.encoding = body, url, "utf-8"
+    def __init__(self, body: bytes, location: str = ""):
+        self.body, self.is_redirect = body, bool(location)
+        self.headers = {"location": location}
 
     def __enter__(self):
         return self
@@ -114,18 +137,23 @@ class FakeResponse:
 def test_download_refuses_http_and_large_files(monkeypatch):
     calls = []
 
-    def get(url, **_k):
+    def get(url, **kwargs):
+        assert kwargs["allow_redirects"] is False
         calls.append(url)
-        final = "http://example.org/x" if "redirect" in url else url
-        return FakeResponse(b"x" * (ls.MAX_BYTES + 1 if "big" in url else 10), final)
+        to = {"/down": "http://example.org/x", "/on": "/ok", "/loop": "/loop"}
+        location = next((v for k, v in to.items() if url.endswith(k)), "")
+        return FakeResponse(b"x" * (ls.MAX_BYTES + 1 if "big" in url else 10), location)
 
     monkeypatch.setattr(ls.requests, "get", get)
     assert ls.download("http://example.org/a.png") is None
-    assert calls == []
-    assert ls.download("https://example.org/redirect") is None
+    assert ls.download("https://example.org/down") is None
+    assert calls == ["https://example.org/down"], "http is never contacted"
     assert ls.download("https://example.org/big") is None
-    found = ls.download("https://example.org/ok")
-    assert found is not None and found[0] == b"x" * 10
+    assert ls.download("https://example.org/loop") is None
+    assert ls.download("https://example.org/on") == (
+        b"x" * 10,
+        "https://example.org/ok",
+    )
 
 
 def test_save_logo_never_replaces_one(tmp_path):
@@ -135,8 +163,9 @@ def test_save_logo_never_replaces_one(tmp_path):
     assert saved.read_bytes() == data
     with pytest.raises(FileExistsError):
         ls.save_logo(tmp_path, "Some Fest", image("JPEG"))
-    with pytest.raises(ValueError):
-        ls.save_logo(tmp_path, "../outside", data)
+    for name in ("../outside", "D:Fest", ""):
+        with pytest.raises(ValueError):
+            ls.save_logo(tmp_path, name, data)
     assert [p.name for p in (tmp_path / "Some Fest").iterdir()] == ["logo.png"]
 
 
@@ -255,13 +284,52 @@ def test_viewer_is_silent_and_needs_a_screen(tmp_path, monkeypatch):
     assert calls[0]["stdout"] == calls[0]["stderr"] == ls.subprocess.DEVNULL
 
 
-def test_audit_without_suggest_makes_no_request(tmp_path, monkeypatch):
+@pytest.fixture
+def library(tmp_path, monkeypatch):
+    """A library with one festival without a logo, and an artist of the same name."""
     from festival_organizer import cli
 
     (tmp_path / ".cratedigger").mkdir()
-    monkeypatch.setattr(ls, "suggest_logos", lambda *_a, **_k: pytest.fail("called"))
+    (tmp_path / "a.mkv").touch()
+    place = make_mediafile(
+        source_path=Path("a.mkv"), festival="Fest", year="2025", tracklists_url="right"
+    )
+    artist = make_mediafile(
+        source_path=Path("b.mkv"),
+        place="Fest",
+        place_kind="artist",
+        year="2026",
+        tracklists_url="wrong",
+    )
+    analyzed = [(Path("a.mkv"), place), (Path("b.mkv"), artist)]
+    monkeypatch.setattr(cli, "_analyse_parallel", lambda *_a, **_k: analyzed)
+    return tmp_path
+
+
+def test_audit_without_suggest_makes_no_request(library, monkeypatch, capsys):
+    from festival_organizer import cli
+
+    monkeypatch.setattr(
+        cli, "_run_logo_suggestions", lambda *_a, **_k: pytest.fail("called")
+    )
     console = cli.make_console()
-    assert cli._run_audit_logos(tmp_path, Config(TEST_CONFIG), console) == 0
+    assert cli._run_audit_logos(library, Config(TEST_CONFIG), console) == 0
+    assert "Missing curated logo (1)" in capsys.readouterr().out
+
+
+def test_suggest_uses_a_set_of_the_place(library, monkeypatch):
+    from festival_organizer import cli
+    from festival_organizer.tracklists import cli_handler
+
+    asked = {}
+    monkeypatch.setattr("sys.stdin", type("Tty", (), {"isatty": lambda _s: True})())
+    monkeypatch.setattr(cli_handler, "_get_credentials", lambda _c: ("", ""))
+    monkeypatch.setattr(
+        ls, "suggest_logos", lambda places, *_a, **_k: asked.update(places) or []
+    )
+    console = cli.make_console()
+    cli._run_audit_logos(library, Config(TEST_CONFIG), console, suggest=True)
+    assert {k: v.tracklists_url for k, v in asked.items()} == {"Fest": "right"}
 
 
 def test_suggest_needs_a_terminal(tmp_path, monkeypatch, capsys):

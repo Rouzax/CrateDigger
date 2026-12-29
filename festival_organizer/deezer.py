@@ -121,16 +121,19 @@ def photo_url(artist: dict) -> str:
     artist's own release covers. Raises DeezerError when the releases cannot
     be had, so an unanswered check is retried rather than settled.
     """
-    picture = str(artist.get("picture_xl") or "")
+    if "picture_xl" not in artist:
+        raise DeezerError(f"artist/{artist.get('id')}: no picture field in the answer")
+    picture = str(artist["picture_xl"] or "")
     found = _IMAGE_ID_RE.search(picture)
     if found is None or found.group(1) == _BLANK_IMAGE_ID:
         return ""
     releases = _get(f"artist/{artist.get('id')}/albums", {"limit": _RELEASES_CHECKED})
-    if releases is not None and not isinstance(releases.get("data"), list):
+    albums = releases.get("data") if releases is not None else []
+    if not isinstance(albums, list) or not all(isinstance(a, dict) for a in albums):
         raise DeezerError(f"artist/{artist.get('id')}/albums: no list in the answer")
     covers = {
         m.group(1)
-        for album in (releases or {}).get("data", [])
+        for album in albums
         if (m := _IMAGE_ID_RE.search(str(album.get("cover_xl") or "")))
     }
     return "" if found.group(1) in covers else picture
