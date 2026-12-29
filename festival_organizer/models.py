@@ -55,6 +55,7 @@ class MediaFile:
     enriched_at: str = ""
 
     # Technical metadata
+    metadata_read: bool = True  # False when ffprobe got nothing from the file
     extension: str = ""
     file_type: str = ""  # "video" | "audio"
     duration_seconds: float | None = None

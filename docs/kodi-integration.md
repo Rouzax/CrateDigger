@@ -143,7 +143,7 @@ The next `enrich`, or `organize --enrich`, then writes one 1000x1500 poster per 
 - **With a curated logo:** the poster shows the festival's logo, name and year. See [places: curated assets](places.md#curated-assets-logos-and-artwork) for adding one.
 - **Without a logo:** a photo from one of the edition's sets takes the logo's place. A main stage set is preferred, then the earliest one.
 
-The posters always cover the whole library, also when you run `enrich` on one folder. A poster is drawn again only when its name, logo, photo or color changed. It then gets a new file name, and the old file is deleted on the next run. Concerts, and sets where neither a place nor a stage is known, get no edition poster.
+The posters always cover the whole library, also when you run `enrich` on one folder. A poster is drawn again only when its name, logo, photo or color changed, or when you use `--regenerate`. A changed poster gets a new file name, and the old file is deleted on the next run. Nothing is deleted when CrateDigger could not read the whole library or could not make every poster. Concerts, and sets where neither a place nor a stage is known, get no edition poster.
 
 With `--only`, the posters are made when `posters` is in the list.
 

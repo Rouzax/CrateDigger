@@ -13,6 +13,7 @@ Logging:
     See docs/logging.md for full guidelines.
 """
 
+import io
 import logging
 import math
 import re
@@ -1217,16 +1218,19 @@ def _darken_down(img: Image.Image, start: float, peak: int) -> Image.Image:
     return out
 
 
-def _open_edition_image(path: Path | None) -> Image.Image | None:
-    """Load an image fully, or warn and return None so the poster can go without."""
-    if path is None:
+def _decode_edition_image(data: bytes | None, edition: str) -> Image.Image | None:
+    """Decode an image, or warn and return None so the poster can go without it."""
+    if data is None:
         return None
     try:
-        with Image.open(path) as img:
+        with Image.open(io.BytesIO(data)) as img:
             img.load()
-            return img.copy()
-    except (OSError, ValueError) as e:
-        logger.warning('poster.background: status=failed path=%s error="%s"', path, e)
+            # Palette images carry transparency outside their pixels.
+            return img.convert("RGBA") if "transparency" in img.info else img.copy()
+    except (OSError, ValueError, Image.DecompressionBombError) as e:
+        logger.warning(
+            'poster.background: status=failed edition="%s" error="%s"', edition, e
+        )
         return None
 
 
@@ -1267,8 +1271,8 @@ def generate_edition_poster(
     output_path: Path,
     name: str,
     year: str,
-    logo_path: Path | None = None,
-    photo_path: Path | None = None,
+    logo: bytes | None = None,
+    photo: bytes | None = None,
     brand_color: tuple[int, int, int] | None = None,
 ) -> Path:
     """Generate the portrait poster of one festival edition.
@@ -1280,24 +1284,24 @@ def generate_edition_poster(
         output_path: Where to save the poster (JPEG)
         name: Edition name without its year; text after a comma goes below the year
         year: Year, drawn large below the accent line; may be empty
-        logo_path: Curated logo
-        photo_path: Set photo, used only without a logo
+        logo: Curated logo, as an image file's content
+        photo: Set photo, likewise; used only without a (readable) logo
         brand_color: Festival color; derived from the image when not set
 
     Returns:
         Path to the generated poster
     """
-    logo = _open_edition_image(logo_path)
-    photo = None if logo else _open_edition_image(photo_path)
+    logo_img = _decode_edition_image(logo, name)
+    photo_img = None if logo_img else _decode_edition_image(photo, name)
 
-    if photo:
-        accent = brand_color or get_accent_color(photo.convert("RGB"))
-        bg = _edition_photo_background(photo)
+    if photo_img:
+        accent = brand_color or get_accent_color(photo_img.convert("RGB"))
+        bg = _edition_photo_background(photo_img)
     else:
         if brand_color:
             base = _darken_brand_color(brand_color)
-        elif logo:
-            base = _extract_logo_color(logo)
+        elif logo_img:
+            base = _extract_logo_color(logo_img)
         else:
             base = get_dominant_color_from_thumbs([])
         accent = brand_color or _accent_from_base(base)
@@ -1320,8 +1324,8 @@ def generate_edition_poster(
         spacing = max(2, min(14, (max_w - measure_w(font, line)) // max(len(line), 1)))
         _draw_centered(draw, y, line, font, "white", letter_spacing=spacing)
         y -= PAD_ARTIST_LINES
-    if logo:
-        _paste_edition_logo(bg, logo, y)
+    if logo_img:
+        _paste_edition_logo(bg, logo_img, y)
 
     bg = _draw_glow_line(bg, LINE_Y, 400, LINE_H, accent, glow_radius=16)
     draw = ImageDraw.Draw(bg)

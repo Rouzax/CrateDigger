@@ -17,6 +17,7 @@ import contextlib
 import hashlib
 import logging
 import re
+import uuid
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -47,17 +48,6 @@ class EditionPosterResult:
     current: int = 0
     failed: int = 0
     posters: dict[str, Path] = field(default_factory=dict)
-
-
-def _fingerprint(path: Path | None) -> str:
-    """Hash of a file's content, so touching or copying an image changes nothing."""
-    if path is None:
-        return ""
-    try:
-        return hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError:
-        # Differs from the readable file's hash, so the poster heals by itself.
-        return "unreadable"
 
 
 def _pick_photo(sets: list[tuple[Path, MediaFile]]) -> Path | None:
@@ -99,21 +89,91 @@ def _remove_unused(folder: Path, wanted: set[str]) -> None:
             if unused_list.exists()
             else set()
         )
-        unused = {
-            p.name
-            for p in folder.glob("*.jpg")
-            if _OWN_FILE.fullmatch(p.name) and p.name not in wanted
-        }
-        for name in sorted(unused & before):
-            (folder / name).unlink()
-            logger.info("edition_poster.remove: file=%s", name)
-        remaining = sorted(unused - before)
+        remaining = []
+        for poster in sorted(folder.glob("*.jpg")):
+            if poster.name in wanted or not _OWN_FILE.fullmatch(poster.name):
+                continue
+            if poster.name in before:
+                try:
+                    poster.unlink()
+                    logger.info("edition_poster.remove: file=%s", poster.name)
+                    continue
+                except OSError as e:
+                    # Windows refuses while a player has the file open; retry next run.
+                    logger.warning(
+                        'edition_poster.cleanup: status=failed file=%s error="%s"',
+                        poster.name,
+                        e,
+                    )
+            remaining.append(poster.name)
         if remaining:
             unused_list.write_text("\n".join(remaining) + "\n", encoding="utf-8")
         else:
             unused_list.unlink(missing_ok=True)
     except (OSError, UnicodeDecodeError) as e:
         logger.warning('edition_poster.cleanup: status=failed error="%s"', e)
+
+
+def _write_poster(
+    album: str,
+    sets: list[tuple[Path, MediaFile]],
+    config: Config,
+    library_root: Path,
+    force: bool,
+) -> tuple[Path, bool]:
+    """Return the edition's poster and whether it was drawn now.
+
+    Raises OSError when an image or the folder cannot be accessed, so a share that
+    drops out never leaves a plain poster under the name of the proper one.
+    """
+    mf = sets[0][1]
+    place_name = festival_album(mf, config)[0]
+    year = mf.year
+    name = album.removesuffix(f" {year}") if year else album
+    logo_path = None
+    color = None
+    # Without a place name, mf.place is the artist, whose art is not the event's.
+    if place_name:
+        logo_path = find_curated_logo(
+            config, library_root, mf.place or mf.festival, mf.edition
+        )
+        color = place_brand_color(config, mf)
+    photo_path = None if logo_path else _pick_photo(sets)
+    # Read once: the hash must describe the very bytes that are drawn.
+    logo = logo_path.read_bytes() if logo_path else None
+    photo = photo_path.read_bytes() if photo_path else None
+
+    folder = library_root / OUTPUT_SUBDIR
+    target = folder / _file_name(
+        album,
+        [
+            str(EDITION_POSTER_VERSION),
+            name,
+            year,
+            "logo" if logo else "photo",
+            hashlib.sha256(logo or photo or b"").hexdigest(),
+            repr(color),
+        ],
+    )
+    if target.exists() and not force:
+        return target, False
+    folder.mkdir(parents=True, exist_ok=True)
+    partial = folder / f"{uuid.uuid4().hex}.tmp"
+    try:
+        generate_edition_poster(
+            output_path=partial,
+            name=name,
+            year=year,
+            logo=logo,
+            photo=photo,
+            brand_color=color,
+        )
+        partial.replace(target)
+    finally:
+        with contextlib.suppress(OSError):
+            partial.unlink(missing_ok=True)
+    logger.info('edition_poster.write: edition="%s" file=%s', album, target.name)
+    return target, True
 
 
 def write_edition_posters(
@@ -130,7 +190,13 @@ def write_edition_posters(
     ``complete`` False the scan missed files, so no poster is treated as unused.
     """
     editions: dict[str, list[tuple[Path, MediaFile]]] = defaultdict(list)
+    seen_any = False
     for path, mf in media_files:
+        seen_any = True
+        if not mf.metadata_read:
+            # Its edition is a guess from the file name, or missing altogether.
+            complete = False
+            continue
         if mf.content_type != "festival_set":
             continue
         _place_name, album = festival_album(mf, config)
@@ -139,61 +205,24 @@ def write_edition_posters(
             editions[album].append((path, mf))
 
     result = EditionPosterResult()
-    folder = library_root / OUTPUT_SUBDIR
     for album, sets in sorted(editions.items()):
-        mf = sets[0][1]
-        place_name = festival_album(mf, config)[0]
-        year = mf.year
-        name = album.removesuffix(f" {year}") if year else album
-        # Without a place name, mf.place is the artist, whose art is not the event's.
-        logo = (
-            find_curated_logo(config, library_root, mf.place or mf.festival, mf.edition)
-            if place_name
-            else None
-        )
-        photo = None if logo else _pick_photo(sets)
-        color = place_brand_color(config, mf) if place_name else None
-        target = folder / _file_name(
-            album,
-            [
-                str(EDITION_POSTER_VERSION),
-                name,
-                year,
-                "logo" if logo else "photo",
-                _fingerprint(logo or photo),
-                repr(color),
-            ],
-        )
-        if target.exists() and not force:
-            result.current += 1
-            result.posters[album] = target
-            continue
-        partial = target.with_suffix(".tmp")
         try:
-            folder.mkdir(parents=True, exist_ok=True)
-            generate_edition_poster(
-                output_path=partial,
-                name=name,
-                year=year,
-                logo_path=logo,
-                photo_path=photo,
-                brand_color=color,
-            )
-            partial.replace(target)
+            poster, drawn = _write_poster(album, sets, config, library_root, force)
         except (OSError, ValueError) as e:
             logger.warning(
                 'edition_poster.write: status=failed edition="%s" error="%s"', album, e
             )
             result.failed += 1
-            # An unwritable folder is already reported above.
-            with contextlib.suppress(OSError):
-                partial.unlink(missing_ok=True)
             continue
-        logger.info('edition_poster.write: edition="%s" file=%s', album, target.name)
-        result.drawn += 1
-        result.posters[album] = target
+        result.posters[album] = poster
+        if drawn:
+            result.drawn += 1
+        else:
+            result.current += 1
 
     # After a failure the old poster of that edition may be the only one there is.
-    if complete and editions and not result.failed:
-        _remove_unused(folder, {p.name for p in result.posters.values()})
+    if complete and seen_any and not result.failed:
+        _remove_unused(
+            library_root / OUTPUT_SUBDIR, {p.name for p in result.posters.values()}
+        )
     return result

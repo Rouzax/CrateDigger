@@ -280,6 +280,7 @@ def analyse_file(filepath: Path, root: Path, config: Config) -> MediaFile:
         clearlogo_url=meta.get("clearlogo_url", ""),
         enriched_at=meta.get("enriched_at", ""),
         metadata_source=metadata_source,
+        metadata_read=bool(meta),
         content_type="",  # Set by classifier
         extension=ext,
         file_type=file_type,

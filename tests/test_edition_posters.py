@@ -149,6 +149,100 @@ def test_incomplete_scan_neither_deletes_nor_marks(tmp_path, config):
     assert _jpgs(tmp_path) == before
 
 
+def test_video_whose_tags_cannot_be_read_costs_no_poster(tmp_path, config):
+    keep = _set(tmp_path, "A", color="red")
+    path, mf = _set(tmp_path, "A", year="2025", color="red")
+    write_edition_posters([keep, (path, mf)], config, tmp_path)
+    before = _jpgs(tmp_path)
+    mf.content_type, mf.metadata_read = "unknown", False
+    for _ in range(3):
+        write_edition_posters([keep, (path, mf)], config, tmp_path)
+    assert _jpgs(tmp_path) == before
+
+
+def test_last_edition_goes_when_other_videos_remain(tmp_path, config):
+    concert = _set(tmp_path, "C", content_type="concert_film")
+    write_edition_posters([_set(tmp_path, "A"), concert], config, tmp_path)
+    for _ in range(2):
+        write_edition_posters([concert], config, tmp_path)
+    assert _jpgs(tmp_path) == set()
+
+
+def test_locked_file_does_not_stop_cleanup_of_the_others(tmp_path, config, monkeypatch):
+    keep = _set(tmp_path, "A", color="red")
+    old = [_set(tmp_path, "A", year=y, color="red") for y in ("2023", "2024")]
+    first = write_edition_posters([keep, *old], config, tmp_path)
+    write_edition_posters([keep], config, tmp_path)
+    locked = first.posters["Head Trip 2023"]
+    real = Path.unlink
+
+    def unlink(self, *args, **kwargs):
+        if self == locked:
+            raise PermissionError("in use")
+        real(self, *args, **kwargs)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "unlink", unlink)
+        write_edition_posters([keep], config, tmp_path)
+    assert locked.exists() and not first.posters["Head Trip 2024"].exists()
+    write_edition_posters([keep], config, tmp_path)
+    assert not locked.exists()
+
+
+def test_image_that_fails_to_read_keeps_the_poster_and_retries(
+    tmp_path, config, monkeypatch
+):
+    files = [_set(tmp_path, "A", color="red"), _set(tmp_path, "B", "Other")]
+    write_edition_posters(files, config, tmp_path)
+    before = _jpgs(tmp_path)
+    real = Path.read_bytes
+
+    def read_bytes(self):
+        if self.name.endswith("-thumb.jpg"):
+            raise PermissionError("share is away")
+        return real(self)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "read_bytes", read_bytes)
+        for _ in range(3):
+            result = write_edition_posters(files, config, tmp_path)
+            assert (result.current, result.failed) == (1, 1)
+    assert _jpgs(tmp_path) == before
+    assert write_edition_posters(files, config, tmp_path).current == 2
+
+
+def test_invalid_color_fails_one_edition_only(tmp_path, config, monkeypatch):
+    def color(_config, mf):
+        if mf.festival == "Bad":
+            raise ValueError("not a color")
+
+    monkeypatch.setattr(edition_posters, "place_brand_color", color)
+    files = [_set(tmp_path, "A", "Bad"), _set(tmp_path, "A", "Good")]
+    result = write_edition_posters(files, config, tmp_path)
+    assert (set(result.posters), result.failed) == ({"Good 2026"}, 1)
+
+
+def test_oversized_image_gives_a_plain_poster(tmp_path, config, monkeypatch):
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 400_000)
+    result = write_edition_posters([_set(tmp_path, "A", color="red")], config, tmp_path)
+    assert (result.drawn, result.failed) == (1, 0)
+
+
+def test_transparent_palette_logo_stays_transparent(tmp_path):
+    import io
+
+    logo = Image.new("P", (550, 550), 0)
+    logo.putpalette([0, 255, 0] + [255, 255, 255] * 255)
+    buf = io.BytesIO()
+    logo.save(buf, "PNG", transparency=0)
+    out = generate_edition_poster(
+        tmp_path / "p.jpg", "X", "2026", logo=buf.getvalue(), brand_color=(200, 0, 0)
+    )
+    with Image.open(out) as im:
+        _r, g, _b = im.convert("RGB").getpixel((500, 400))
+    assert g < 60
+
+
 def test_files_of_others_are_never_deleted(tmp_path, config):
     files = [_set(tmp_path, "A", color="red")]
     write_edition_posters(files, config, tmp_path)
@@ -302,3 +396,16 @@ def test_enrich_keeps_posters_when_the_scan_missed_files(cli_library, monkeypatc
     monkeypatch.setattr(cli, "scan_folder", lambda root, cfg: real(root, cfg)[:1])
     for _ in range(3):
         assert cli_library(lib) == (0, before)
+
+
+def test_organize_with_enrich_covers_the_destination(cli_library, tmp_path):
+    from festival_organizer import cli
+
+    lib = cli_library.lib
+    cli_library(str(lib), addon=True)
+    before = _jpgs(lib)
+    for poster in (lib / OUTPUT_SUBDIR).glob("*.jpg"):
+        poster.unlink()
+    # The source is a folder inside the library, so its files are known to the stub.
+    assert cli.run(["organize", str(lib / "A"), "--output", str(lib), "--enrich"]) == 0
+    assert _jpgs(lib) == before
