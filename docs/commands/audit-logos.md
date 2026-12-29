@@ -34,6 +34,8 @@ cratedigger audit-logos <library> [options]
 
 **Places with logos:** the place name and the path to the logo file being used.
 
+**Places using the parent's logo:** festival editions without a logo of their own, such as Dreamstate Australia, that use the logo of the main festival. Posters already show that logo, so you only need to add one if you want a different logo for the edition.
+
 **Places missing logos:** the place name and two suggested paths where you can place a logo file (library-local or user-level).
 
 **Unmatched logo folders:** folders that exist inside your logo directories but do not match any place currently in your library. Usually these are leftovers from files you removed.
@@ -73,7 +75,10 @@ With curated logo (8):
   AMF: /home/user/CrateDigger/places/AMF/logo.png
   ...
 
-Missing curated logo (4):
+Using the parent's logo (1):
+  Dreamstate Australia: /home/user/CrateDigger/places/Dreamstate/logo.png
+
+Missing curated logo (3):
   Red Rocks
     -> place logo at: /home/user/Music/Library/.cratedigger/places/Red Rocks/logo.png
        or user-level: /home/user/CrateDigger/places/Red Rocks/logo.png

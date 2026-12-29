@@ -1636,18 +1636,19 @@ def _run_kodi_sync(
 
 def _collect_place_displays(
     analyzed: list[tuple[Path, MediaFile]], config: Config
-) -> set[str]:
-    """Resolved place display names (edition folded) for logo auditing.
+) -> dict[str, tuple[str, str]]:
+    """Places for logo auditing: display name (edition folded) to (place, edition).
 
     Includes festival-, venue-, and location-routed sets, matching the
     places the poster pipeline's curated-logo lookup routes through.
     Artist-kind fallbacks are excluded: they use artist artwork, not
     place logos.
     """
-    found: set[str] = set()
+    found: dict[str, tuple[str, str]] = {}
     for _fp, mf in analyzed:
         if mf.place_kind in ("festival", "venue", "location") and mf.place:
-            found.add(config.get_place_display(mf.place, mf.edition))
+            display = config.get_place_display(mf.place, mf.edition)
+            found[display] = (mf.place, mf.edition)
     return found
 
 
@@ -1661,6 +1662,7 @@ def _run_audit_logos(
 ) -> int:
     """Audit curated place logo coverage for a library."""
     from festival_organizer.library import find_library_root
+    from festival_organizer.place_art import find_curated_logo
 
     library_root = find_library_root(root) if root.exists() else None
     if not library_root:
@@ -1684,7 +1686,7 @@ def _run_audit_logos(
             if v.suffix.lower() in (".mkv", ".mp4", ".webm") and v.is_file()
         ]
 
-    places_found: set[str] = set()
+    places_found: dict[str, tuple[str, str]] = {}
     if videos:
         analyzed = _analyse_parallel(videos, root, config)
         places_found = _collect_place_displays(analyzed, config)
@@ -1695,22 +1697,16 @@ def _run_audit_logos(
         paths.places_logo_dir(),
     ]
 
-    def find_logo(place: str) -> Path | None:
-        for base in logo_dirs:
-            d = base / place
-            for ext in ("jpg", "jpeg", "png", "webp"):
-                candidate = d / f"logo.{ext}"
-                if candidate.exists():
-                    return candidate
-        return None
-
     # Report
     have_logo: list[tuple[str, Path]] = []
+    inherited_logo: list[tuple[str, Path]] = []
     missing_logo: list[str] = []
     for place in sorted(places_found):
-        logo = find_logo(place)
-        if logo:
+        logo = find_curated_logo(config, library_root, *places_found[place])
+        if logo and logo.parent.name == place:
             have_logo.append((place, logo))
+        elif logo:
+            inherited_logo.append((place, logo))
         else:
             missing_logo.append(place)
 
@@ -1721,6 +1717,14 @@ def _run_audit_logos(
     if have_logo:
         console.print(f"[green]With curated logo ({len(have_logo)}):[/green]")
         for place, path in have_logo:
+            console.print(f"  {escape(place)}: [dim]{escape(str(path))}[/dim]")
+        console.print()
+
+    if inherited_logo:
+        console.print(
+            f"[green]Using the parent's logo ({len(inherited_logo)}):[/green]"
+        )
+        for place, path in inherited_logo:
             console.print(f"  {escape(place)}: [dim]{escape(str(path))}[/dim]")
         console.print()
 
@@ -1740,10 +1744,11 @@ def _run_audit_logos(
         console.print()
 
     # Check for unmatched folders
+    used_names = set(places_found) | {path.parent.name for _p, path in inherited_logo}
     for base in logo_dirs:
         if base.is_dir():
             for d in sorted(base.iterdir()):
-                if d.is_dir() and d.name not in places_found:
+                if d.is_dir() and d.name not in used_names:
                     has_logo = any(
                         (d / f"logo.{ext}").exists()
                         for ext in ("jpg", "jpeg", "png", "webp")

@@ -1134,11 +1134,58 @@ def test_collect_place_displays_covers_all_routed_kinds(tmp_path):
         (Path("c.mkv"), location_mf),
         (Path("d.mkv"), artist_mf),
     ]
-    assert _collect_place_displays(analyzed, config) == {
+    assert set(_collect_place_displays(analyzed, config)) == {
         "Tomorrowland",
         "Red Rocks",
         "Alexandra Palace London",
     }
+
+
+def test_audit_logos_tells_own_inherited_and_missing_apart(
+    tmp_path, monkeypatch, capsys
+):
+    """The audit reports the logo the posters use, also one from the parent place."""
+    from festival_organizer import cli
+    from tests.conftest import make_mediafile
+
+    places = tmp_path / ".cratedigger" / "places"
+    for name in ("Dreamstate", "EDC Las Vegas", "Old Fest"):
+        (places / name).mkdir(parents=True)
+        (places / name / "logo.png").touch()
+    config = Config(
+        TEST_CONFIG
+        | {
+            "place_config": {
+                "Dreamstate": {"editions": {"Australia": {}}},
+                "EDC": {"editions": {"Las Vegas": {}}},
+            }
+        }
+    )
+    sets = [("Dreamstate", "Australia"), ("EDC", "Las Vegas"), ("Pinkpop", "")]
+    analyzed = [
+        (
+            Path(f"{festival}.mkv"),
+            make_mediafile(
+                source_path=Path(f"{festival}.mkv"), festival=festival, edition=edition
+            ),
+        )
+        for festival, edition in sets
+    ]
+    (tmp_path / "a.mkv").touch()
+    monkeypatch.setattr(cli, "_analyse_parallel", lambda *_a, **_k: analyzed)
+    console = cli.make_console()
+    console.width = 400
+    assert cli._run_audit_logos(tmp_path, config, console) == 0
+    out = capsys.readouterr().out
+
+    own, rest = out.split("Using the parent's logo (1):")
+    inherited, missing = rest.split("Missing curated logo (1):")
+    assert "With curated logo (1):" in own and "EDC Las Vegas" in own
+    assert "Dreamstate Australia" in inherited
+    assert "Pinkpop" in missing
+    assert "Dreamstate" not in missing
+    assert "Unmatched folder (not in library): Old Fest" in out
+    assert out.count("Unmatched folder") == 1
 
 
 def test_stdio_encoding_safe_survives_cp1252_pipe(monkeypatch):
