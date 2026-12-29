@@ -1163,6 +1163,7 @@ def test_album_poster_config_priority_defaults():
     ps = config.poster_settings
     assert ps["artist_background_priority"] == [
         "deezer",
+        "spotify",
         "dj_artwork",
         "fanart_tv",
         "gradient",

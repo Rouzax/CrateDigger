@@ -57,7 +57,7 @@ unknown_title = "Unknown Title"
 
 # Background image priority chains for poster generation.
 [poster_settings]
-artist_background_priority = ["deezer", "dj_artwork", "fanart_tv", "gradient"]
+artist_background_priority = ["deezer", "spotify", "dj_artwork", "fanart_tv", "gradient"]
 # place_background_priority sets the order CrateDigger tries when generating
 # a poster background for a place folder (festival, venue, club, etc.).
 place_background_priority = ["curated_logo", "gradient"]
@@ -87,6 +87,11 @@ chapter_title_labels = false
 # or key needed. Set enabled = false to never ask Deezer.
 [deezer]
 enabled = true
+
+# Artist photos read from Spotify's public artist pages. Off by default: Spotify's
+# rules do not allow reading its pages by program. See the configuration docs first.
+[spotify]
+enabled = false
 
 # fanart.tv settings. The project API key is built in.
 # Add your personal key for faster cache updates (get one at https://fanart.tv/get-an-api-key/).

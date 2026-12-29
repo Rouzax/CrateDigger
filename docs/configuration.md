@@ -171,7 +171,7 @@ Placeholder values used in folder and filename templates when metadata is missin
 
 ```toml
 [poster_settings]
-artist_background_priority = ["deezer", "dj_artwork", "fanart_tv", "gradient"]
+artist_background_priority = ["deezer", "spotify", "dj_artwork", "fanart_tv", "gradient"]
 place_background_priority = ["curated_logo", "gradient"]
 year_background_priority = ["gradient"]
 ```
@@ -181,6 +181,7 @@ Priority chains for poster background image selection. CrateDigger tries each so
 | Source | Description |
 |--------|-------------|
 | `deezer` | The artist's photo on Deezer, found through the Deezer link on their MusicBrainz entry (see [Deezer](#deezer)) |
+| `spotify` | The photo on the artist's Spotify page; skipped unless you turn it on (see [Spotify](#spotify)) |
 | `dj_artwork` | DJ photo from 1001Tracklists (embedded during identify) |
 | `fanart_tv` | Artist artwork from fanart.tv |
 | `curated_logo` | Hand-placed place logo (see [audit-logos](commands/audit-logos.md)) |
@@ -260,6 +261,32 @@ Artist posters use the artist's Deezer photo when there is one, ahead of the 100
 | `enabled` | Set to `false` to never contact Deezer; the `deezer` source is then skipped (default: `true`) |
 
 To leave Deezer out of posters but keep it enabled, remove `"deezer"` from `artist_background_priority`. To correct or block the photo for one artist, see [Deezer override file](#deezer-override-file).
+
+### Spotify
+
+```toml
+[spotify]
+enabled = false
+```
+
+When you turn this on, artists without a Deezer photo get the photo from their public Spotify page, ahead of the 1001Tracklists DJ photo. It is optional and off by default; without it, the other sources work as before.
+
+!!! warning "Read this before you turn it on"
+    CrateDigger reads the public web page, because Spotify offers no key-free way to get these photos in full size. Spotify's [user guidelines](https://www.spotify.com/legal/user-guidelines/) forbid collecting information from its service by program, and its developer terms forbid keeping, cropping and drawing over its pictures. Turning this on is your own decision and responsibility. It can stop working at any time.
+
+**How the artist is found.** Through the Spotify link on the artist's 1001Tracklists profile, or else on their MusicBrainz entry, never by searching Spotify for the name. When the wrong artist turns up, pin the right one in the [Spotify override file](#spotify-override-file). An artist without either link gets the next source.
+
+**What it does.** During `enrich`, CrateDigger loads one page at a time with a pause in between, so the first run takes a few seconds per artist longer. It saves the photo as `spotify-artist.jpg` in the artist's folder of the artwork cache, square and at most 550 pixels, and reads the page again after `cache_ttl.images_days`. Artists without a link or photo are looked up again after `cache_ttl.mbid_days`. If Spotify refuses or does not answer, CrateDigger stops asking for the rest of that run and keeps the photos it has.
+
+**What changes.** Artist folder posters, and TrackSplit covers made from them, are redrawn for the artists that get a new photo; a poster that is already there may follow one `enrich` run later. Videos are not changed. When you turn it off again, the saved photos are no longer used, and the posters go back to the next source.
+
+| Key | Description |
+|-----|-------------|
+| `enabled` | Set to `true`, without quotes, to use photos from Spotify (default: `false`) |
+
+If your `config.toml` has its own `artist_background_priority`, add `"spotify"` to that list as well. To replace Deezer completely, also set `enabled = false` under `[deezer]`; otherwise artists keep the Deezer photo that is already saved.
+
+To correct or block the photo for one artist, see [Spotify override file](#spotify-override-file).
 
 ### Kodi
 
@@ -516,6 +543,19 @@ See [enrich: chapter_artist_mbids](commands/enrich.md#chapter_artist_mbids-per-t
 ```
 
 The number is the ID in the artist's Deezer address (`https://www.deezer.com/artist/468677`). `null` means "no Deezer photo", so the next source in `artist_background_priority` is used. Names match case-insensitively; the file never expires and CrateDigger never writes to it. A pinned page whose picture is not a photo is still skipped.
+
+## Spotify override file
+
+`artist_spotify_ids.json` lives next to `artist_mbids.json`. It pins an artist to a Spotify artist page, or to no Spotify photo at all. It only has an effect when [Spotify](#spotify) is turned on.
+
+```json
+{
+    "Armin van Buuren": "0SfsnGyD8FpIN4U4WCkBZ5",
+    "Agents Of Time": null
+}
+```
+
+The ID is the 22-character code in the artist's Spotify address, after `/artist/`. `null` removes a saved Spotify photo and uses the next source. Names match case-insensitively, and CrateDigger never writes to this file. A new ID takes effect when the saved photo expires; delete the artist's `spotify-artist.jpg` to see it on the next run.
 
 ## Environment variables
 

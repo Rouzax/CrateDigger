@@ -104,7 +104,7 @@ The background image used for each poster depends on the folder type:
 
 | Folder type | Background sources tried in order |
 |-------------|----------------------------------|
-| Artist folder | The artist's Deezer photo, then DJ artwork from 1001Tracklists, then fanart.tv, then gradient (order set by [`artist_background_priority`](../configuration.md#poster-settings)) |
+| Artist folder | The artist's Deezer photo, then their Spotify photo if you [turned that on](../configuration.md#spotify), then DJ artwork from 1001Tracklists, then fanart.tv, then gradient (order set by [`artist_background_priority`](../configuration.md#poster-settings)) |
 | Festival folder | Curated festival logo, then gradient |
 | Year folder | Gradient + colorful year badge |
 

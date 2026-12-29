@@ -95,6 +95,12 @@ _CD_ASSETS: list[tuple[str, Callable[[], Path], str, str]] = [
         "curated Deezer artist overrides",
         "info",
     ),
+    (
+        "artist_spotify_ids.json",
+        lambda: paths.artist_spotify_ids_file(),
+        "curated Spotify artist overrides",
+        "info",
+    ),
 ]
 
 

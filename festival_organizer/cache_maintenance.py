@@ -10,21 +10,29 @@ Logging:
         - enrich.dj_artwork (DEBUG): crop/resize applied to a downloaded image
         - enrich.dj_artwork_cache (DEBUG): a cached image is stale and is fetched again
         - enrich.deezer_download, enrich.deezer, enrich.deezer_cache: the same
-          three for a Deezer artist photo
+          three for a Deezer artist photo; enrich.spotify* for a Spotify one
         - cache.portrait (DEBUG): an artist's portrait.jpg was written or removed;
           WARNING when it could not be written
 """
 
+import contextlib
 import logging
 import os
 import shutil
 import time
+import uuid
 from pathlib import Path
 
+from festival_organizer import spotify
 from festival_organizer.cache_ttl import path_jitter_factor
 from festival_organizer.deezer import DeezerUnavailable, resolve_deezer_photo
-from festival_organizer.fanart import lookup_mbid
+from festival_organizer.fanart import MusicBrainzError, lookup_mbid, mb_url_relations
 from festival_organizer.normalization import folder_slug
+from festival_organizer.spotify import (
+    SpotifyUnavailable,
+    find_photo,
+    spotify_id_from_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +41,7 @@ logger = logging.getLogger(__name__)
 # token in artist_background_priority.
 ARTIST_IMAGE_FILES = {
     "deezer": "deezer-artist.jpg",
+    "spotify": "spotify-artist.jpg",
     "dj_artwork": "dj-artwork.jpg",
     "fanart_tv": "fanart.jpg",
 }
@@ -121,7 +130,7 @@ def _cache_square_image(
                     "enrich.%s: action=resize to=%dx%d", event, max_side, max_side
                 )
             # Written aside, so a failed save cannot damage the cached image.
-            partial = dest.with_name(dest.name + ".part")
+            partial = dest.with_name(f"{dest.name}.{uuid.uuid4().hex}.part")
             try:
                 img.save(partial, "JPEG", quality=90)
                 os.replace(partial, dest)
@@ -141,6 +150,9 @@ def _cache_square_image(
             artist_label,
             e,
         )
+        refused = getattr(getattr(e, "response", None), "status_code", None)
+        if event == "spotify" and refused in (403, 429):
+            raise spotify.stop(e) from e
         return dest if dest.exists() else None
 
 
@@ -221,6 +233,123 @@ def fetch_deezer_artwork(
     return cache_deezer_artwork(url, dest, ttl_days, artist_label=artist_name)
 
 
+def fetch_spotify_artwork(
+    artist_name: str,
+    dest: Path,
+    *,
+    spotify_url: str,
+    mbid_cache,
+    mbid_overrides,
+    spotify_misses,
+    spotify_overrides,
+    ttl_days: float,
+) -> Path | None:
+    """The photo on the artist's Spotify page cached at ``dest``, fetched when needed.
+
+    The page is a pinned one, the one their 1001TL profile links, or the one their
+    MusicBrainz entry links; never the result of a search by name. Only a null pin
+    removes a cached photo: a page that names no photo may just have been redesigned,
+    and that would look the same for every artist. Raises SpotifyUnavailable when
+    Spotify or MusicBrainz did not answer, leaving the cached photo in place.
+    """
+    artist_id: str | None = spotify_id_from_url(spotify_url)
+    if spotify_overrides is not None and spotify_overrides.has(artist_name):
+        artist_id = spotify_overrides.get(artist_name)
+        if artist_id is None:
+            dest.unlink(missing_ok=True)
+            return None
+    if _is_fresh_image(dest, ttl_days):
+        return dest
+    spotify.check_available()
+    kept = dest if dest.exists() else None
+    mbid = None
+    if not artist_id:
+        mbid = lookup_mbid(artist_name, mbid_cache, overrides=mbid_overrides)
+        if not mbid or spotify_misses.has(mbid):
+            return kept
+        try:
+            links = mb_url_relations(mbid)
+        except MusicBrainzError as e:
+            raise spotify.stop(e) from e
+        artist_id = next((i for u in links if (i := spotify_id_from_url(u))), "")
+        if not artist_id:
+            spotify_misses.add(mbid)
+            return kept
+    if spotify_misses.has(artist_id):
+        return kept
+    url = find_photo(artist_id)
+    logger.info(
+        'enrich.spotify_lookup: artist="%s" spotify_id=%s status=%s',
+        artist_name,
+        artist_id,
+        "found" if url else "no_photo",
+    )
+    if not url:
+        spotify_misses.add(artist_id)
+        if mbid:
+            spotify_misses.add(mbid)
+        return kept
+    return _cache_square_image(
+        url, dest, ttl_days, event="spotify", artist_label=artist_name, log=logger
+    )
+
+
+def spotify_lookup_deps(config) -> dict:
+    """The caches and overrides :func:`fetch_spotify_artwork` needs."""
+    from festival_organizer.fanart import ArtistMbidOverrides, MBIDCache
+    from festival_organizer.spotify import SpotifyMisses, SpotifyOverrides
+
+    ttl_days = config.cache_ttl.get("mbid_days", 90)
+    return {
+        "mbid_cache": MBIDCache(ttl_days=ttl_days),
+        "mbid_overrides": ArtistMbidOverrides(),
+        "spotify_misses": SpotifyMisses(ttl_days=ttl_days),
+        "spotify_overrides": SpotifyOverrides(),
+    }
+
+
+def _refresh_spotify(artists_root: Path, dj_cache, config, priority: list[str]) -> None:
+    """Fetch the Spotify photo of each cached DJ no earlier source has a photo of."""
+    earlier = priority[: priority.index("spotify")]
+    deps = spotify_lookup_deps(config)
+    # Blocks hold for every artist, also those not looked up below: their saved photo
+    # would come back once the better one is gone.
+    overrides = deps["spotify_overrides"]
+    for slug in dj_cache.slugs():
+        name = dj_cache.canonical_name(slug)
+        if overrides.has(name) and overrides.get(name) is None:
+            blocked = artists_root / folder_slug(slug) / ARTIST_IMAGE_FILES["spotify"]
+            with contextlib.suppress(OSError):
+                blocked.unlink(missing_ok=True)
+    slugs = [
+        slug
+        for slug in sorted(dj_cache.slugs())
+        if preferred_artist_image(artists_root / folder_slug(slug), earlier) is None
+    ]
+    for i, slug in enumerate(slugs):
+        name = dj_cache.canonical_name(slug)
+        try:
+            fetch_spotify_artwork(
+                name,
+                artists_root / folder_slug(slug) / ARTIST_IMAGE_FILES["spotify"],
+                spotify_url=dj_cache.spotify_url(slug),
+                ttl_days=config.cache_ttl.get("images_days", 90),
+                **deps,
+            )
+        except SpotifyUnavailable as e:
+            logger.warning(
+                'enrich.spotify_lookup: artist="%s" status=unavailable skipped=%d error="%s"',
+                name,
+                len(slugs) - i - 1,
+                e,
+            )
+            break
+        except (OSError, KeyError, ValueError) as e:
+            logger.warning(
+                'enrich.spotify_lookup: artist="%s" status=failed error="%s"', name, e
+            )
+
+
 # The artist's preferred image under artist_background_priority, read first by
 # TrackSplit for its artist covers. Not "artist.jpg": TrackSplit writes its own
 # artist.jpg cover into album folders.
@@ -255,7 +384,7 @@ def write_portrait(artist_dir: Path, priority: list[str]) -> Path | None:
 
 
 def refresh_artist_images(artists_root: Path, dj_cache, config) -> None:
-    """Fetch every cached DJ's Deezer photo, then write each artist's portrait.
+    """Fetch the cached DJs' Deezer and Spotify photos, then write the portraits.
 
     Runs at the end of enrich, after the per-file steps, so TrackSplit finds
     a portrait for every artist even when no poster was regenerated. Deezer
@@ -300,6 +429,8 @@ def refresh_artist_images(artists_root: Path, dj_cache, config) -> None:
                     name,
                     e,
                 )
+    if "spotify" in priority:
+        _refresh_spotify(artists_root, dj_cache, config, priority)
     if artists_root.is_dir():
         for artist_dir in sorted(p for p in artists_root.iterdir() if p.is_dir()):
             try:

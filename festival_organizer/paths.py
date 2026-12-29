@@ -125,6 +125,11 @@ def artist_deezer_ids_file() -> Path:
     return data_dir() / "artist_deezer_ids.json"
 
 
+def artist_spotify_ids_file() -> Path:
+    """Return the user-curated artist_spotify_ids.json override path."""
+    return data_dir() / "artist_spotify_ids.json"
+
+
 def places_logo_dir() -> Path:
     """Return the user-global curated place logos directory (primary, since 0.15.0).
 

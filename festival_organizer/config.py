@@ -76,7 +76,13 @@ DEFAULT_CONFIG = {
         "unknown_title": "Unknown Title",
     },
     "poster_settings": {
-        "artist_background_priority": ["deezer", "dj_artwork", "fanart_tv", "gradient"],
+        "artist_background_priority": [
+            "deezer",
+            "spotify",
+            "dj_artwork",
+            "fanart_tv",
+            "gradient",
+        ],
         "place_background_priority": ["curated_logo", "gradient"],
         "year_background_priority": ["gradient"],
     },
@@ -116,6 +122,8 @@ DEFAULT_CONFIG = {
         "chapter_title_labels": False,
     },
     "deezer": {"enabled": True},
+    # Off: it reads public pages by program, which is the user's own decision.
+    "spotify": {"enabled": False},
     "fanart": {
         "project_api_key": "9fb9273dbec3739bd0fdb49f10d6a129",
         "personal_api_key": "",
@@ -657,14 +665,27 @@ class Config:
         return self._data.get("deezer", {}).get("enabled", True)
 
     @property
+    def spotify_enabled(self) -> bool:
+        # Only a real true: enabled = "false" in quotes is a non-empty text.
+        return self._data.get("spotify", {}).get("enabled") is True
+
+    @property
     def artist_background_priority(self) -> list[str]:
-        """The artist image chain, without ``deezer`` while Deezer is disabled.
+        """The artist image chain, without the sources that are disabled.
 
         Posters, their staleness fingerprint and portrait.jpg all read this, so
-        a disabled Deezer's cached photo is never shown or tracked.
+        a disabled source's cached photo is never shown or tracked.
         """
+        off = {
+            name
+            for name, enabled in (
+                ("deezer", self.deezer_enabled),
+                ("spotify", self.spotify_enabled),
+            )
+            if not enabled
+        }
         chain = self.poster_settings["artist_background_priority"]
-        return chain if self.deezer_enabled else [s for s in chain if s != "deezer"]
+        return [s for s in chain if s not in off]
 
     @property
     def kodi_settings(self) -> dict:

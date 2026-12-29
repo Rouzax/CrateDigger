@@ -14,7 +14,9 @@ from festival_organizer.cache_maintenance import (
     ARTIST_IMAGE_FILES,
     cache_dj_artwork,
     fetch_deezer_artwork,
+    fetch_spotify_artwork,
     preferred_artist_image,
+    spotify_lookup_deps,
 )
 from festival_organizer.cache_ttl import path_jitter_factor
 from festival_organizer.config import Config
@@ -29,6 +31,7 @@ from festival_organizer.metadata import extract_metadata
 from festival_organizer.models import MediaFile
 from festival_organizer.paths import same_library_path
 from festival_organizer.place_art import find_curated_logo, place_brand_color
+from festival_organizer.spotify import SpotifyUnavailable
 from festival_organizer.tracklists.query import extract_tracklist_id
 
 logger = logging.getLogger(__name__)
@@ -514,6 +517,7 @@ class AlbumPosterOperation(Operation):
         # Set when Deezer or MusicBrainz stops answering; later posters this
         # run use what is cached instead of waiting out a timeout each.
         self._deezer_down = False
+        self._spotify_deps: dict | None = None
 
     @property
     def generated_folders(self) -> set[Path]:
@@ -783,15 +787,14 @@ class AlbumPosterOperation(Operation):
                         return result
         return None
 
-    def _find_deezer_artwork(self, media_file: MediaFile) -> Path | None:
-        """The Deezer photo of the folder's (first) artist, cached per artist.
-
-        Same artist as the DJ artwork: the first name and its 1001TL slug.
-        """
-        if not self.config.deezer_enabled or not media_file.artist:
-            return None
+    def _artist_photo_target(self, media_file: MediaFile) -> tuple[str, str, Path]:
+        """Name to look up, 1001TL's Spotify link, and image folder of the artist."""
         slug = media_file.artist_slugs[0] if media_file.artist_slugs else None
         dj_cache = self.config.dj_cache
+        if not slug and dj_cache is not None:
+            # The folder is found by name too; without the slug the artist's own link
+            # is missed and a search could save a namesake's photo there.
+            slug = dj_cache.slug_for_name(media_file.artist)
         # The same folder as the DJ artwork and the poster's change detection
         # (keyed by the full artist). MusicBrainz is asked about the first
         # artist, by the DJ cache's name when there is one, as the end-of-enrich
@@ -802,6 +805,41 @@ class AlbumPosterOperation(Operation):
         name = media_file.artists[0] if media_file.artists else media_file.artist
         if dj_cache is not None and slug and slug in dj_cache.slugs():
             name = dj_cache.canonical_name(slug, fallback=name)
+        spotify_url = dj_cache.spotify_url(slug) if dj_cache and slug else ""
+        return name, spotify_url, paths.artist_cache_dir(key)
+
+    def _find_spotify_artwork(self, media_file: MediaFile) -> Path | None:
+        """The Spotify photo of the folder's (first) artist, cached per artist."""
+        if not self.config.spotify_enabled or not media_file.artist:
+            return None
+        name, spotify_url, folder = self._artist_photo_target(media_file)
+        dest = folder / ARTIST_IMAGE_FILES["spotify"]
+        if self._spotify_deps is None:
+            self._spotify_deps = spotify_lookup_deps(self.config)
+        try:
+            return fetch_spotify_artwork(
+                name,
+                dest,
+                spotify_url=spotify_url,
+                ttl_days=self._ttl_days,
+                **self._spotify_deps,
+            )
+        except SpotifyUnavailable as e:
+            logger.debug(
+                'enrich.spotify_lookup: artist="%s" status=unavailable error="%s"',
+                name,
+                e,
+            )
+        return dest if dest.exists() else None
+
+    def _find_deezer_artwork(self, media_file: MediaFile) -> Path | None:
+        """The Deezer photo of the folder's (first) artist, cached per artist.
+
+        Same artist as the DJ artwork: the first name and its 1001TL slug.
+        """
+        if not self.config.deezer_enabled or not media_file.artist:
+            return None
+        name, spotify_url, folder = self._artist_photo_target(media_file)
         if self._deezer_deps is None:
             from festival_organizer.deezer import DeezerCache, DeezerOverrides
             from festival_organizer.fanart import ArtistMbidOverrides, MBIDCache
@@ -813,14 +851,14 @@ class AlbumPosterOperation(Operation):
                 "deezer_cache": DeezerCache(ttl_days=ttl.get("deezer_days", 90)),
                 "deezer_overrides": DeezerOverrides(),
             }
-        dest = paths.artist_cache_dir(key) / ARTIST_IMAGE_FILES["deezer"]
+        dest = folder / ARTIST_IMAGE_FILES["deezer"]
         if self._deezer_down:
             return dest if dest.exists() else None
         try:
             return fetch_deezer_artwork(
                 name,
                 dest,
-                spotify_url=dj_cache.spotify_url(slug) if dj_cache and slug else "",
+                spotify_url=spotify_url,
                 ttl_days=self._ttl_days,
                 **self._deezer_deps,
             )
@@ -927,6 +965,8 @@ class AlbumPosterOperation(Operation):
             return self._find_curated_logo(media_file.place, media_file.edition)
         elif source == "deezer":
             return self._find_deezer_artwork(media_file)
+        elif source == "spotify":
+            return self._find_spotify_artwork(media_file)
         elif source == "dj_artwork":
             return self._find_dj_artwork(folder)
         elif source == "fanart_tv":
