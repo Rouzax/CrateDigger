@@ -623,6 +623,12 @@ def enrich(
 @app.command(name="audit-logos")
 def audit_logos(
     root: LibraryArg,
+    suggest: Annotated[
+        bool,
+        typer.Option(
+            "--suggest", help="Look online for missing logos and approve each one"
+        ),
+    ] = False,
     config: ConfigOpt = None,
     verbose: VerboseOpt = False,
     debug: DebugOpt = False,
@@ -865,7 +871,14 @@ def _run_command(args: types.SimpleNamespace) -> int:
         return run_identify(args, config, console=console)
 
     if args.command == "audit-logos":
-        return _run_audit_logos(root, config, console, verbose=verbose, debug=debug)
+        return _run_audit_logos(
+            root,
+            config,
+            console,
+            suggest=args.suggest,
+            verbose=verbose,
+            debug=debug,
+        )
 
     if not root.exists():
         print_error(f"path does not exist: {root}", console)
@@ -1652,11 +1665,64 @@ def _collect_place_displays(
     return found
 
 
+def _run_logo_suggestions(
+    missing: list[str],
+    analyzed: list[tuple[Path, MediaFile]],
+    library_root: Path,
+    config: Config,
+    console: Console,
+) -> None:
+    """Look online for the missing logos and store the ones the user approves."""
+    from festival_organizer.logo_suggest import suggest_logos
+    from festival_organizer.tracklists.api import TracklistError, TracklistSession
+    from festival_organizer.tracklists.cli_handler import _get_credentials
+
+    places: dict[str, MediaFile] = {}
+    # Latest set last, and one with a tracklist after one without: the last one wins.
+    for _fp, mf in sorted(
+        analyzed, key=lambda x: (bool(x[1].tracklists_url), x[1].year)
+    ):
+        places[config.get_place_display(mf.place, mf.edition)] = mf
+
+    session = TracklistSession()
+
+    def nothing(_url: str) -> list[tuple[str, str]]:
+        return []
+
+    lookup: Callable[[str], list[tuple[str, str]]] = nothing
+    try:
+        email, password = _get_credentials(config)
+        if email and password:
+            session.login(email, password)
+            lookup = session.fetch_event_logos
+        else:
+            console.print("No 1001Tracklists login: only websites you enter are used.")
+    except (EOFError, KeyboardInterrupt):
+        return
+    except TracklistError as e:
+        console.print(f"[yellow]1001Tracklists is not used:[/yellow] {escape(str(e))}")
+
+    saved = suggest_logos(
+        {name: places[name] for name in missing},
+        config,
+        lookup,
+        logo_dir=paths.places_logo_dir(),
+        state_file=paths.state_dir() / "logo-suggestions.json",
+        say=lambda text: console.print(escape(text), soft_wrap=True),
+    )
+    console.print(f"\nLogos added: {len(saved)}")
+    if saved:
+        console.print("Redraw the posters with:")
+        command = f'cratedigger enrich "{library_root}" --only posters --regenerate'
+        console.print(f"  {escape(command)}", soft_wrap=True)
+
+
 def _run_audit_logos(
     root: Path,
     config: Config,
     console: Console,
     *,
+    suggest: bool = False,
     verbose: bool = False,
     debug: bool = False,
 ) -> int:
@@ -1667,6 +1733,9 @@ def _run_audit_logos(
     library_root = find_library_root(root) if root.exists() else None
     if not library_root:
         print_error(f"not a CrateDigger library: {root}", console)
+        return 1
+    if suggest and not sys.stdin.isatty():
+        print_error("--suggest asks questions, so it needs a terminal", console)
         return 1
 
     # Scan all media files for canonical place names
@@ -1687,6 +1756,7 @@ def _run_audit_logos(
         ]
 
     places_found: dict[str, tuple[str, str]] = {}
+    analyzed: list[tuple[Path, MediaFile]] = []
     if videos:
         analyzed = _analyse_parallel(videos, root, config)
         places_found = _collect_place_displays(analyzed, config)
@@ -1768,5 +1838,8 @@ def _run_audit_logos(
                             console.print(
                                 f"[yellow]Unsupported format: {escape(str(f))}[/yellow]"
                             )
+
+    if suggest and missing_logo:
+        _run_logo_suggestions(missing_logo, analyzed, library_root, config, console)
 
     return 0

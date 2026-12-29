@@ -1218,6 +1218,24 @@ class TracklistSession:
 
         return {"name": name, "slug": slug, "type": source_type, "country": country}
 
+    def fetch_event_logos(self, tracklist_url: str) -> list[tuple[str, str]]:
+        """(event or venue name, image address) for the pages a tracklist links to."""
+        from bs4 import BeautifulSoup
+
+        self.throttle()
+        page = self._request("GET", tracklist_url, max_retries=2).text
+        h1 = BeautifulSoup(page, "html.parser").find("h1")
+        if h1 is None:
+            return []
+        found: list[tuple[str, str]] = []
+        for sid, slug, name in _parse_h1_structure(h1.decode_contents())["sources"]:
+            self.throttle()
+            url = f"{BASE_URL}/source/{sid}/{slug}/index.html"
+            logo = event_logo_url(self._request("GET", url, max_retries=2).text)
+            if logo:
+                found.append((name, logo))
+        return found
+
     def _fetch_dj_profile(self, dj_slug: str) -> dict:
         """Fetch and parse an /artist/ profile page for artwork, aliases, and groups.
 
@@ -1735,6 +1753,15 @@ def _maximize_artwork_url(url: str) -> str:
     if "squarespace-cdn.com" in url:
         return re.sub(r"\?format=\d+w$", "", url)
     return url
+
+
+def event_logo_url(html: str) -> str:
+    """Main image of a /source/ page; "" for the site's own placeholder."""
+    from bs4 import BeautifulSoup
+
+    el = BeautifulSoup(html, "html.parser").select_one('meta[property="og:image"]')
+    url = str(el.get("content") or "") if el else ""
+    return "" if "/images/static/" in url else url
 
 
 def _is_rate_limited(text: str) -> bool:

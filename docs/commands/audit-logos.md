@@ -24,6 +24,7 @@ cratedigger audit-logos <library> [options]
 
 | Option | Short | Description |
 |--------|-------|-------------|
+| `--suggest` | | Look online for missing logos and ask you about each one |
 | `--config <path>` | | Path to a config.toml file |
 | `--verbose` | `-v` | Show detailed progress |
 | `--debug` | | Show internal mechanics |
@@ -41,6 +42,34 @@ cratedigger audit-logos <library> [options]
 **Unmatched logo folders:** folders that exist inside your logo directories but do not match any place currently in your library. Usually these are leftovers from files you removed.
 
 **Unsupported formats:** any logo files using a format CrateDigger cannot read (SVG, GIF, BMP, TIFF). Rename or convert them to a supported format.
+
+## Finding missing logos with `--suggest`
+
+```bash
+cratedigger audit-logos ~/Music/Library/ --suggest
+```
+
+After the report, CrateDigger goes through the places without a logo one by one. It looks up the event or venue on 1001Tracklists and opens a picture with the logos it found, each above a sample poster made with it. You then choose:
+
+| Answer | What happens |
+|--------|--------------|
+| A number | That image is saved as the logo |
+| `w` | You enter the address of the event's own website, and CrateDigger offers the images it finds there |
+| `s` | Nothing is saved; you are asked again next time |
+| `n` | Nothing is saved, and `--suggest` never asks about this place again |
+| `q` | Stops; logos you already chose stay saved |
+
+If the picture does not open by itself, open the file shown after `Preview:`. The previews are deleted when the command ends.
+
+Look closely before you choose: some pages have a cropped picture, a very dark logo, or the logo of a related event.
+
+**What you need:** a terminal, and your 1001Tracklists login (see [Configuration](../configuration.md)). Without a login you can still enter website addresses. SVG images and images smaller than 150 pixels are not offered.
+
+**What it saves:** the chosen image goes into the user-level folder below, so every library can use it. An existing logo is never replaced. Your videos, tags and existing posters do not change; at the end the command prints how to redraw the posters.
+
+Logos usually belong to the event or venue. Check that you may use an image before you save it, especially if you share the posters.
+
+To be asked again about places you answered with `n`, delete `logo-suggestions.json` from CrateDigger's state folder (`~/.local/state/CrateDigger/` on Linux).
 
 ## Where to place logo files
 
