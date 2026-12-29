@@ -8,7 +8,7 @@ Logging:
         - cache.warm.summary (INFO): count of artist dirs newly populated this run
         - enrich.dj_artwork_download (INFO): a DJ artwork image was downloaded
         - enrich.dj_artwork (DEBUG): crop/resize applied to a downloaded image
-        - enrich.dj_artwork_cache (DEBUG): a stale cached image was replaced
+        - enrich.dj_artwork_cache (DEBUG): a cached image is stale and is fetched again
         - enrich.deezer_download, enrich.deezer, enrich.deezer_cache: the same
           three for a Deezer artist photo
         - cache.portrait (DEBUG): an artist's portrait.jpg was written or removed;
@@ -70,10 +70,11 @@ def _cache_square_image(
 
     Both artist covers (CrateDigger's poster tile and TrackSplit's photo) are
     drawn 550 px square, so a larger source gains nothing. Honours a jittered
-    TTL: a fresh cached file is reused as-is; a stale one is replaced. Returns
-    ``dest`` on success (cached or freshly written), or None on
-    download/decode failure. Log events are ``enrich.<event>_download``,
-    ``enrich.<event>`` and ``enrich.<event>_cache``.
+    TTL: a fresh cached file is reused as-is; a stale one is replaced once the
+    new image has been read, and stays when that fails, because its source may
+    be gone for good. Returns ``dest`` when it holds an image, else None. Log
+    events are ``enrich.<event>_download``, ``enrich.<event>`` and
+    ``enrich.<event>_cache``.
     """
     import io
 
@@ -83,7 +84,6 @@ def _cache_square_image(
         if _is_fresh_image(dest, ttl_days):
             return dest
         age_days = (time.time() - dest.stat().st_mtime) / 86400
-        dest.unlink()
         log.debug(
             "enrich.%s_cache: status=stale age_days=%d ttl=%.1f artist=%s",
             event,
@@ -120,7 +120,13 @@ def _cache_square_image(
                 log.debug(
                     "enrich.%s: action=resize to=%dx%d", event, max_side, max_side
                 )
-            img.save(dest, "JPEG", quality=90)
+            # Written aside, so a failed save cannot damage the cached image.
+            partial = dest.with_name(dest.name + ".part")
+            try:
+                img.save(partial, "JPEG", quality=90)
+                os.replace(partial, dest)
+            finally:
+                partial.unlink(missing_ok=True)
         log.info(
             "enrich.%s_download: status=ok artist=%s target=%s",
             event,
@@ -135,7 +141,7 @@ def _cache_square_image(
             artist_label,
             e,
         )
-        return None
+        return dest if dest.exists() else None
 
 
 def cache_dj_artwork(

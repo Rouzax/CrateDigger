@@ -1,5 +1,7 @@
 import io
 
+import pytest
+
 from festival_organizer import cache_maintenance
 from festival_organizer.cache_maintenance import (
     cache_deezer_artwork,
@@ -109,6 +111,34 @@ def test_cache_dj_artwork_replaces_a_stale_cache_entry(tmp_path, monkeypatch):
     assert cache_dj_artwork("https://x/a.jpg", dest, ttl_days=90) == dest
     with Image.open(dest) as img:
         assert img.size == (550, 550)
+
+
+@pytest.mark.parametrize("answer", ["unreachable", "not an image", "cut off"])
+def test_a_stale_photo_stays_until_a_new_one_has_been_read(
+    tmp_path, monkeypatch, answer
+):
+    """A source that stops answering must not cost the photo we already have."""
+    import os
+
+    import requests
+
+    def _get(*_a, **_k):
+        if answer == "unreachable":
+            raise requests.ConnectionError(answer)
+        resp = _fake_image_response(600, 600)
+        resp.content = (
+            b"<html>closed</html>" if answer == "not an image" else resp.content[:200]
+        )
+        return resp
+
+    dest = tmp_path / "artists" / "tiesto" / "dj-artwork.jpg"
+    dest.parent.mkdir(parents=True)
+    dest.write_bytes(b"existing")
+    os.utime(dest, (0, 0))
+    monkeypatch.setattr("requests.get", _get)
+    assert cache_dj_artwork("https://x/a.jpg", dest, ttl_days=90) == dest
+    assert dest.read_bytes() == b"existing"
+    assert [p.name for p in dest.parent.iterdir()] == ["dj-artwork.jpg"]
 
 
 def test_cache_dj_artwork_keeps_a_small_square_image_at_its_size(tmp_path, monkeypatch):

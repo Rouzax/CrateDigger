@@ -106,6 +106,21 @@ def test_http_error_raises():
             deezer_artist(145050)
 
 
+@pytest.mark.parametrize("body", [{}, {"message": "API closed"}])
+def test_an_answer_without_the_artist_is_no_answer(body):
+    """Read as "no photo" it would delete the stored photo."""
+    with patch("festival_organizer.deezer.requests.get", return_value=_resp(body)):
+        with pytest.raises(DeezerError):
+            deezer_artist(145050)
+
+
+def test_an_answer_without_releases_is_no_answer():
+    artist = {"id": 145050, "picture_xl": _picture(PHOTO_ID)}
+    with patch("festival_organizer.deezer.requests.get", return_value=_resp({})):
+        with pytest.raises(DeezerError):
+            photo_url(artist)
+
+
 def test_unknown_artist_is_none():
     gone = _resp(
         {"error": {"type": "DataException", "message": "no data", "code": 800}}

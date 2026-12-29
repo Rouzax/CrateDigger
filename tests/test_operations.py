@@ -2002,100 +2002,6 @@ def test_logo_summary_scans_places_dir(tmp_path):
     assert "PlaceOnly" in text
 
 
-def test_download_artwork_max_width_resizes(tmp_path):
-    """Downloaded artwork wider than max_width is resized down."""
-    import io
-
-    from PIL import Image
-
-    # Create an 800x800 test image
-    img = Image.new("RGB", (800, 800), color="red")
-    buf = io.BytesIO()
-    img.save(buf, format="JPEG")
-    image_bytes = buf.getvalue()
-
-    mock_resp = MagicMock()
-    mock_resp.content = image_bytes
-    mock_resp.raise_for_status = MagicMock()
-
-    op = AlbumPosterOperation(config=Config(DEFAULT_CONFIG), library_root=tmp_path)
-    with patch("festival_organizer.operations.paths.cache_dir", return_value=tmp_path):
-        with patch(
-            "festival_organizer.operations.requests.get", return_value=mock_resp
-        ):
-            result = op._download_artwork(
-                "https://example.com/big.jpg", "test-art", max_width=600
-            )
-
-    assert result is not None
-    with Image.open(result) as saved:
-        assert saved.width == 600
-        assert saved.height == 600
-
-
-def test_download_artwork_no_max_width_keeps_original(tmp_path):
-    """Without max_width, artwork is saved at original size."""
-    import io
-
-    from PIL import Image
-
-    img = Image.new("RGB", (800, 800), color="red")
-    buf = io.BytesIO()
-    img.save(buf, format="JPEG")
-    image_bytes = buf.getvalue()
-
-    mock_resp = MagicMock()
-    mock_resp.content = image_bytes
-    mock_resp.raise_for_status = MagicMock()
-
-    op = AlbumPosterOperation(config=Config(DEFAULT_CONFIG), library_root=tmp_path)
-    with patch("festival_organizer.operations.paths.cache_dir", return_value=tmp_path):
-        with patch(
-            "festival_organizer.operations.requests.get", return_value=mock_resp
-        ):
-            result = op._download_artwork("https://example.com/big.jpg", "test-art")
-
-    assert result is not None
-    with Image.open(result) as saved:
-        assert saved.width == 800
-
-
-def test_download_artwork_uses_global_cache(tmp_path):
-    """Downloaded artwork is cached under the user cache_dir(), not library root."""
-    import io
-
-    from PIL import Image
-
-    img = Image.new("RGB", (100, 100), color="blue")
-    buf = io.BytesIO()
-    img.save(buf, format="JPEG")
-    image_bytes = buf.getvalue()
-
-    mock_resp = MagicMock()
-    mock_resp.content = image_bytes
-    mock_resp.raise_for_status = MagicMock()
-
-    cache_root = tmp_path / "cache"
-    cache_root.mkdir()
-    lib = tmp_path / "lib"
-    lib.mkdir()
-
-    op = AlbumPosterOperation(config=Config(DEFAULT_CONFIG), library_root=lib)
-    with patch(
-        "festival_organizer.operations.paths.cache_dir", return_value=cache_root
-    ):
-        with patch(
-            "festival_organizer.operations.requests.get", return_value=mock_resp
-        ):
-            result = op._download_artwork("https://example.com/photo.jpg", "dj-artwork")
-
-    assert result is not None
-    # Cached under the user cache_dir(), not library root
-    assert str(cache_root) in str(result)
-    assert str(lib) not in str(result)
-    assert (cache_root / "dj-artwork").exists()
-
-
 def test_download_dj_artwork_saves_as_jpeg_in_artist_dir(tmp_path):
     """DJ artwork is saved as dj-artwork.jpg in the artist's directory."""
     import io
@@ -2118,9 +2024,7 @@ def test_download_dj_artwork_saves_as_jpeg_in_artist_dir(tmp_path):
     with patch(
         "festival_organizer.operations.paths.cache_dir", return_value=cache_root
     ):
-        with patch(
-            "festival_organizer.operations.requests.get", return_value=mock_resp
-        ):
+        with patch("requests.get", return_value=mock_resp):
             result = op._download_dj_artwork("https://example.com/photo.png", "Tiesto")
 
     assert result is not None
@@ -2152,9 +2056,7 @@ def test_download_dj_artwork_crops_and_resizes(tmp_path):
     with patch(
         "festival_organizer.operations.paths.cache_dir", return_value=cache_root
     ):
-        with patch(
-            "festival_organizer.operations.requests.get", return_value=mock_resp
-        ):
+        with patch("requests.get", return_value=mock_resp):
             result = op._download_dj_artwork("https://example.com/big.jpg", "Tiesto")
 
     assert result is not None

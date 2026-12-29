@@ -105,9 +105,13 @@ def _get(path: str, params: dict | None = None) -> dict | None:
 def deezer_artist(deezer_id: int) -> dict | None:
     """The Deezer artist object, or None when Deezer has no such artist.
 
-    Raises DeezerError when Deezer cannot be asked.
+    Raises DeezerError when Deezer cannot be asked, or answers without an
+    artist: a definite "no artist" costs the cached photo.
     """
-    return _get(f"artist/{deezer_id}")
+    artist = _get(f"artist/{deezer_id}")
+    if artist is not None and "id" not in artist:
+        raise DeezerError(f"artist/{deezer_id}: no artist in the answer")
+    return artist
 
 
 def photo_url(artist: dict) -> str:
@@ -122,6 +126,8 @@ def photo_url(artist: dict) -> str:
     if found is None or found.group(1) == _BLANK_IMAGE_ID:
         return ""
     releases = _get(f"artist/{artist.get('id')}/albums", {"limit": _RELEASES_CHECKED})
+    if releases is not None and not isinstance(releases.get("data"), list):
+        raise DeezerError(f"artist/{artist.get('id')}/albums: no list in the answer")
     covers = {
         m.group(1)
         for album in (releases or {}).get("data", [])

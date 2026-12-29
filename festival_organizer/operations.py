@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import shutil
 import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
-
-import requests
 
 from festival_organizer import paths
 from festival_organizer.cache_maintenance import (
@@ -19,7 +16,7 @@ from festival_organizer.cache_maintenance import (
     fetch_deezer_artwork,
     preferred_artist_image,
 )
-from festival_organizer.cache_ttl import hashed_jitter_factor, path_jitter_factor
+from festival_organizer.cache_ttl import path_jitter_factor
 from festival_organizer.config import Config
 from festival_organizer.deezer import DeezerUnavailable
 from festival_organizer.fanart import (
@@ -735,52 +732,6 @@ class AlbumPosterOperation(Operation):
             "artist" if result else "festival",
         )
         return result
-
-    def _download_artwork(
-        self, url: str, cache_subdir: str, max_width: int | None = None
-    ) -> Path | None:
-        """Download an artwork URL to cache. Returns local path or None."""
-        if not url:
-            return None
-        h = hashlib.md5(url.encode()).hexdigest()[:12]
-        ext = url.rsplit(".", 1)[-1].split("?")[0][:4]
-        if ext not in ("jpg", "jpeg", "png", "webp"):
-            ext = "jpg"
-        artwork_cache_dir = paths.cache_dir() / cache_subdir
-        cached = artwork_cache_dir / f"{h}.{ext}"
-        if cached.exists():
-            age_days = (time.time() - cached.stat().st_mtime) / 86400
-            effective_ttl = self._ttl_days * hashed_jitter_factor(cached.name)
-            if age_days <= effective_ttl:
-                return cached
-            cached.unlink()
-            logger.debug(
-                "enrich.artwork_cache: status=stale age_days=%d ttl=%.1f file=%s",
-                int(age_days),
-                effective_ttl,
-                cached.name,
-            )
-        try:
-            resp = requests.get(url, timeout=15)
-            resp.raise_for_status()
-            paths.ensure_parent(cached)
-            cached.write_bytes(resp.content)
-            if max_width:
-                from PIL import Image
-
-                with Image.open(cached) as img:
-                    if img.width > max_width:
-                        ratio = max_width / img.width
-                        new_size = (max_width, int(img.height * ratio))
-                        img = img.resize(new_size, Image.Resampling.LANCZOS)
-                        img.save(cached)
-            logger.info(
-                "enrich.artwork_download: status=ok url=%s target=%s", url, cached.name
-            )
-            return cached
-        except (requests.RequestException, OSError) as e:
-            logger.debug('enrich.artwork_download: status=failed error="%s"', e)
-            return None
 
     def _download_dj_artwork(
         self, url: str, artist: str, slug: str | None = None
