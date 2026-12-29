@@ -47,7 +47,7 @@ from festival_organizer.progress import (
     ProgressPrinter,
 )
 from festival_organizer.runner import run_pipeline
-from festival_organizer.scanner import scan_folder
+from festival_organizer.scanner import scan_folder, scan_is_complete
 from festival_organizer.templates import render_filename, render_folder
 
 logger = logging.getLogger(__name__)
@@ -1116,6 +1116,7 @@ def _run_command(args: types.SimpleNamespace) -> int:
     # Shared operation instances (deduplicate across files)
     fanart_op = None
     album_poster_op = None
+    should_album_poster = False
     mbid_cache = None
     mbid_overrides = None
     if args.command in ("enrich", "organize"):
@@ -1425,6 +1426,18 @@ def _run_command(args: types.SimpleNamespace) -> int:
             for line in summary:
                 console.print(line)
 
+    if config.kodi_addon_files and should_album_poster:
+        _run_edition_posters(
+            media_files,
+            root,
+            output,
+            config,
+            console,
+            quiet,
+            force=force,
+            moved=args.command == "organize",
+        )
+
     # Post-pipeline: Kodi sync
     kodi_sync = getattr(args, "kodi_sync", False) or config.kodi_enabled
     if kodi_sync and args.command in ("enrich", "organize"):
@@ -1491,6 +1504,49 @@ def _run_command(args: types.SimpleNamespace) -> int:
         )
 
     return 0
+
+
+def _run_edition_posters(
+    media_files: list[tuple[Path, MediaFile]],
+    root: Path,
+    library_root: Path,
+    config: Config,
+    console: Console,
+    quiet: bool,
+    *,
+    force: bool,
+    moved: bool,
+) -> None:
+    """Draw the festival edition posters for the whole library.
+
+    An edition spans many artist folders, so a run on part of the library, or one that
+    moved files, needs a fresh look at all of it.
+    """
+    from festival_organizer.edition_posters import write_edition_posters
+    from festival_organizer.library import find_library_root
+
+    # Writing would otherwise create the marker and turn the folder into a library.
+    if find_library_root(library_root) != library_root.resolve():
+        return
+    if moved or root.resolve() != library_root.resolve():
+        scan_root = library_root
+        media_files = _analyse_parallel(
+            scan_folder(library_root, config), library_root, config
+        )
+    else:
+        scan_root = root
+    result = write_edition_posters(
+        media_files,
+        config,
+        library_root,
+        force=force,
+        complete=scan_is_complete(scan_root, config, [fp for fp, _mf in media_files]),
+    )
+    if not quiet:
+        line = f"Edition posters: {result.drawn} drawn, {result.current} up to date"
+        if result.failed:
+            line += f", {result.failed} failed (see the log)"
+        console.print(line)
 
 
 def _run_kodi_sync(

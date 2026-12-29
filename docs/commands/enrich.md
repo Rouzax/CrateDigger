@@ -116,6 +116,11 @@ Both the per-video poster and the folder poster fall back to a color gradient if
 background image is available, so every recording and every folder gets a poster regardless
 of whether a thumbnail exists. Use `--regenerate` to rebuild existing posters.
 
+When `addon_files` is on in the `[kodi]` settings, this step also makes one poster per
+festival edition and reports them on a line such as
+`Edition posters: 2 drawn, 47 up to date`. See
+[festival edition posters](../kodi-integration.md#festival-edition-posters).
+
 ### cover: embedded MKV cover attachment
 
 Embeds the set poster into each MKV file as the primary `cover.jpg` attachment
@@ -250,6 +255,7 @@ For each video, `enrich` may create or update:
 | `{name}-poster.jpg` | `posters` |
 | `{name}.nfo` | `nfo` |
 | `folder.jpg` | `posters` (one per folder; generated even without a thumbnail, using gradient fallback) |
+| `.cratedigger/kodi/festivals/*.jpg` in the library | `posters`, only with `[kodi] addon_files` on (one per festival edition) |
 | `cover.jpg` attachment inside the MKV | `cover` (portrait set poster) |
 | `cover_land.<ext>` attachment inside the MKV | `cover` (original landscape thumbnail, preserved) |
 

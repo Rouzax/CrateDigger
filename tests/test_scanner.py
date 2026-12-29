@@ -2,7 +2,7 @@ import tempfile
 from pathlib import Path
 
 from festival_organizer.config import DEFAULT_CONFIG, Config
-from festival_organizer.scanner import scan_folder
+from festival_organizer.scanner import scan_folder, scan_is_complete
 
 CFG = Config(DEFAULT_CONFIG)
 
@@ -85,3 +85,31 @@ def test_scan_folder_permission_denied(tmp_path):
         assert any("good.mkv" in str(f) for f in files)
     finally:
         os.chmod(bad_dir, 0o755)
+
+
+def test_scan_is_complete(tmp_path):
+    config = Config(DEFAULT_CONFIG)
+    (tmp_path / "A").mkdir()
+    (tmp_path / "A" / "one.mkv").touch()
+    (tmp_path / "A" / "BDMV").mkdir()
+    (tmp_path / "A" / "BDMV" / "skipped.mkv").touch()
+    files = scan_folder(tmp_path, config)
+    assert scan_is_complete(tmp_path, config, files)
+    assert not scan_is_complete(tmp_path, config, [])
+    assert not scan_is_complete(tmp_path / "gone", config, [])
+
+
+def test_scan_is_incomplete_when_a_folder_cannot_be_read(tmp_path, monkeypatch):
+    import os
+
+    config = Config(DEFAULT_CONFIG)
+    (tmp_path / "A").mkdir()
+    real = os.scandir
+
+    def scandir(path):
+        if str(path).endswith("A"):
+            raise OSError("network name is no longer available")
+        return real(path)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    assert not scan_is_complete(tmp_path, config, [])

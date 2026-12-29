@@ -102,6 +102,8 @@ host = "localhost"
 port = 8080
 username = "kodi"
 password = ""
+# Posters per festival edition, for the CrateDigger add-on for Kodi.
+addon_files = false
 
 # Email notifications. Three independent channels, each with its own recipients.
 # new_sets   -> sent after `organize` when sets were added (to you + others)

@@ -115,6 +115,29 @@ def build_display_title(mf: MediaFile, config=None) -> str:
     return mf.title or mf.artist or "Unknown"
 
 
+def festival_album(mf: MediaFile, config) -> tuple[str, str]:
+    """Return (place display name, album) for a festival set.
+
+    The album names the festival edition ("EDC Las Vegas 2026"). It is the NFO's
+    ``<album>`` and the key of the Kodi edition posters, so both must come from here.
+    """
+    # Route through the resolved place like build_display_title, so
+    # venue- and location-routed sets (empty mf.festival) still get a
+    # named album. The mf.festival fallback covers MediaFile instances
+    # built without the analyzer's place resolution. Stage is the last
+    # resort before a bare year, mirroring TrackSplit's album fallback.
+    if mf.place_kind in ("festival", "venue", "location") and mf.place:
+        place_name = config.get_place_display(mf.place, mf.edition)
+    else:
+        place_name = (
+            config.get_place_display(mf.festival, mf.edition) if mf.festival else ""
+        )
+    base = place_name or mf.stage
+    if base and mf.year and mf.year not in base:
+        return place_name, f"{base} {mf.year}"
+    return place_name, base or mf.year
+
+
 @dataclass
 class FileAction:
     """A planned move/copy/rename operation."""

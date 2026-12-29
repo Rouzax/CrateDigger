@@ -1,0 +1,304 @@
+"""Festival edition posters for the Kodi add-on."""
+
+import logging
+from pathlib import Path
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from festival_organizer import edition_posters
+from festival_organizer.config import Config
+from festival_organizer.edition_posters import OUTPUT_SUBDIR, write_edition_posters
+from festival_organizer.models import festival_album
+from festival_organizer.poster import generate_edition_poster
+from tests.conftest import TEST_CONFIG, make_mediafile
+
+
+@pytest.fixture
+def config():
+    return Config(TEST_CONFIG)
+
+
+def _image(path: Path, color, size=(1280, 720)) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", size, color).save(path)
+    return path
+
+
+def _set(root: Path, artist: str, festival="Head Trip", year="2026", color=None, **kw):
+    path = root / artist / f"{year} - {artist} - {festival}.mkv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"video")
+    if color:
+        _image(path.with_name(f"{path.stem}-thumb.jpg"), color)
+    kw.setdefault("content_type", "festival_set")
+    mf = make_mediafile(
+        source_path=path, artist=artist, festival=festival, year=year, **kw
+    )
+    return path, mf
+
+
+def _jpgs(root: Path) -> set[str]:
+    return {p.name for p in (root / OUTPUT_SUBDIR).glob("*.jpg")}
+
+
+def _logo(root: Path, place: str, color=(200, 30, 30)) -> Path:
+    return _image(
+        root / ".cratedigger" / "places" / place / "logo.png", color, (550, 550)
+    )
+
+
+def test_festival_album_matches_the_nfo_album(tmp_path, config):
+    from festival_organizer.nfo import generate_nfo_xml
+
+    path, mf = _set(tmp_path, "A")
+    assert festival_album(mf, config) == ("Head Trip", "Head Trip 2026")
+    assert "<album>Head Trip 2026</album>" in generate_nfo_xml(mf, path, config)
+
+
+def test_one_poster_per_edition_and_year(tmp_path, config):
+    files = [
+        _set(tmp_path, "A", color="red"),
+        _set(tmp_path, "B", color="blue"),
+        _set(tmp_path, "A", year="2025", color="red"),
+    ]
+    result = write_edition_posters(files, config, tmp_path)
+    assert set(result.posters) == {"Head Trip 2026", "Head Trip 2025"}
+    assert (result.drawn, result.current, result.failed) == (2, 0, 0)
+    for poster in result.posters.values():
+        assert poster.parent == tmp_path / OUTPUT_SUBDIR
+        with Image.open(poster) as im:
+            assert (im.size, im.format) == ((1000, 1500), "JPEG")
+    assert result.posters["Head Trip 2026"].name.startswith("head-trip-2026-")
+
+
+def test_unchanged_input_leaves_the_file_alone(tmp_path, config):
+    files = [_set(tmp_path, "A", color="red")]
+    first = write_edition_posters(files, config, tmp_path).posters["Head Trip 2026"]
+    before = first.stat().st_mtime_ns
+    again = write_edition_posters(files, config, tmp_path)
+    assert (again.drawn, again.current) == (0, 1)
+    assert first.stat().st_mtime_ns == before
+    assert write_edition_posters(files, config, tmp_path, force=True).drawn == 1
+
+
+def test_photo_comes_from_main_stage_then_earliest_date(tmp_path, config):
+    files = [
+        _set(tmp_path, "Early", color=(0, 0, 250), date="2026-05-01", stage="Tent"),
+        _set(tmp_path, "Main", color=(250, 0, 0), date="2026-05-03", stage="Mainstage"),
+        _set(
+            tmp_path, "Late", color=(0, 250, 0), date="2026-05-04", stage="Main Stage"
+        ),
+    ]
+    poster = write_edition_posters(files, config, tmp_path).posters["Head Trip 2026"]
+    with Image.open(poster) as im:
+        r, g, b = im.convert("RGB").getpixel((500, 100))
+    assert r > 150 and g < 60 and b < 60
+
+
+def test_logo_replaces_photo_and_old_poster_goes_one_run_later(tmp_path, config):
+    files = [_set(tmp_path, "A", color="red")]
+    old = write_edition_posters(files, config, tmp_path).posters["Head Trip 2026"]
+    _logo(tmp_path, "Head Trip")
+    new = write_edition_posters(files, config, tmp_path).posters["Head Trip 2026"]
+    assert new != old
+    assert _jpgs(tmp_path) == {old.name, new.name}
+    write_edition_posters(files, config, tmp_path)
+    assert _jpgs(tmp_path) == {new.name}
+
+
+def test_poster_wanted_again_is_not_deleted(tmp_path, config):
+    files = [_set(tmp_path, "A", color="red")]
+    old = write_edition_posters(files, config, tmp_path).posters["Head Trip 2026"]
+    logo = _logo(tmp_path, "Head Trip")
+    write_edition_posters(files, config, tmp_path)
+    logo.unlink()
+    write_edition_posters(files, config, tmp_path)
+    assert old.exists()
+
+
+def test_removed_edition_goes_one_run_later(tmp_path, config):
+    keep = _set(tmp_path, "A", color="red")
+    gone = _set(tmp_path, "A", year="2025", color="red")
+    first = write_edition_posters([keep, gone], config, tmp_path)
+    write_edition_posters([keep], config, tmp_path)
+    assert first.posters["Head Trip 2025"].exists()
+    write_edition_posters([keep], config, tmp_path)
+    assert not first.posters["Head Trip 2025"].exists()
+
+
+def test_empty_scan_deletes_nothing(tmp_path, config):
+    files = [_set(tmp_path, "A", color="red")]
+    write_edition_posters(files, config, tmp_path)
+    before = _jpgs(tmp_path)
+    for _ in range(3):
+        write_edition_posters([], config, tmp_path)
+    assert _jpgs(tmp_path) == before
+
+
+def test_incomplete_scan_neither_deletes_nor_marks(tmp_path, config):
+    keep = _set(tmp_path, "A", color="red")
+    missed = _set(tmp_path, "A", year="2025", color="red")
+    write_edition_posters([keep, missed], config, tmp_path)
+    before = _jpgs(tmp_path)
+    for _ in range(3):
+        write_edition_posters([keep], config, tmp_path, complete=False)
+    # Had a partial run marked the poster, this first complete one would delete it.
+    write_edition_posters([keep], config, tmp_path)
+    assert _jpgs(tmp_path) == before
+
+
+def test_files_of_others_are_never_deleted(tmp_path, config):
+    files = [_set(tmp_path, "A", color="red")]
+    write_edition_posters(files, config, tmp_path)
+    mine = _image(tmp_path / OUTPUT_SUBDIR / "my own picture.jpg", "white", (10, 10))
+    for _ in range(3):
+        write_edition_posters(files, config, tmp_path)
+    assert mine.exists()
+
+
+def test_names_that_slug_alike_get_their_own_file(tmp_path, config):
+    files = [
+        _set(tmp_path, "A", festival="[UNVRS] Ibiza"),
+        _set(tmp_path, "B", festival="UNVRS Ibiza"),
+    ]
+    names = [
+        p.name for p in write_edition_posters(files, config, tmp_path).posters.values()
+    ]
+    assert len(set(names)) == 2
+    assert all(n.startswith("unvrs-ibiza-2026-") for n in names)
+
+
+def test_name_without_latin_letters_still_gets_a_file(tmp_path, config):
+    files = [_set(tmp_path, "A", festival="東京", year="")]
+    result = write_edition_posters(files, config, tmp_path)
+    assert result.posters["東京"].exists()
+
+
+@pytest.mark.parametrize("broken", ["photo", "logo"])
+def test_unreadable_image_gives_plain_poster_and_warning(
+    tmp_path, config, caplog, broken
+):
+    path, mf = _set(tmp_path, "A", color="red")
+    if broken == "photo":
+        path.with_name(f"{path.stem}-thumb.jpg").write_bytes(b"not an image")
+    else:
+        _logo(tmp_path, "Head Trip").write_bytes(b"not an image")
+    with caplog.at_level(logging.WARNING):
+        result = write_edition_posters([(path, mf)], config, tmp_path)
+    assert (result.drawn, result.failed) == (1, 0)
+    assert "poster.background" in caplog.text
+
+
+def test_concerts_and_sets_without_an_event_name_are_left_out(tmp_path, config):
+    files = [
+        _set(tmp_path, "A", content_type="concert_film"),
+        _set(tmp_path, "B", festival=""),
+    ]
+    assert write_edition_posters(files, config, tmp_path).posters == {}
+
+
+def test_event_name_stored_as_stage_gets_a_poster_like_its_nfo_album(tmp_path, config):
+    files = [_set(tmp_path, "A", festival="", stage="All Day Rave, H7 Warehouse")]
+    posters = write_edition_posters(files, config, tmp_path).posters
+    assert set(posters) == {"All Day Rave, H7 Warehouse 2026"}
+
+
+def test_failed_write_is_reported_and_leaves_no_partial_file(
+    tmp_path, config, monkeypatch, caplog
+):
+    def fail(output_path, **_kw):
+        output_path.write_bytes(b"half")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(edition_posters, "generate_edition_poster", fail)
+    with caplog.at_level(logging.WARNING):
+        result = write_edition_posters([_set(tmp_path, "A")], config, tmp_path)
+    assert (result.failed, result.posters) == (1, {})
+    assert "disk full" in caplog.text
+    assert list((tmp_path / OUTPUT_SUBDIR).glob("*")) == []
+
+
+def test_dark_brand_color_is_brightened_for_the_year(tmp_path):
+    out = generate_edition_poster(
+        tmp_path / "p.jpg", name="Laroc Club", year="2026", brand_color=(51, 5, 141)
+    )
+    with Image.open(out) as im:
+        band = im.convert("RGB").crop((250, 1040, 750, 1260))
+        brightest = np.asarray(band, dtype=int).sum(axis=2).max()
+    assert brightest > 350
+
+
+def test_long_and_comma_names_render(tmp_path):
+    for name in (
+        "Portal do Amanhã, Parque Villa-Lobos São Paulo",
+        "Tomorrowland Around The World And A Very Long Extra Name Indeed",
+    ):
+        generate_edition_poster(tmp_path / "p.jpg", name=name, year="2026")
+        with Image.open(tmp_path / "p.jpg") as im:
+            assert im.size == (1000, 1500)
+
+
+def test_setting_is_off_by_default():
+    assert Config({}).kodi_addon_files is False
+    assert Config({"kodi": {"addon_files": True}}).kodi_addon_files is True
+
+
+@pytest.fixture
+def cli_library(tmp_path, monkeypatch):
+    """A two-artist library; returns run(*args, addon=True) -> (exit code, posters)."""
+    from festival_organizer import cli
+
+    lib = tmp_path / "lib"
+    (lib / ".cratedigger").mkdir(parents=True)
+    sets = dict(
+        [_set(lib, "A", color="red"), _set(lib, "B", "Other Fest", color="blue")]
+    )
+
+    def analyse(files, _root, _config, **_kw):
+        return [(f, sets[f]) for f in files]
+
+    monkeypatch.setattr(cli, "_analyse_parallel", analyse)
+    monkeypatch.setattr(cli, "run_pipeline", lambda *_a, **_k: [])
+
+    def run(*args, addon=True):
+        cfg = lib / ".cratedigger" / "config.toml"
+        cfg.write_text(f"[kodi]\naddon_files = {str(addon).lower()}\n")
+        return cli.run(["enrich", *args]), _jpgs(lib)
+
+    run.lib = lib
+    return run
+
+
+def test_enrich_writes_nothing_unless_turned_on(cli_library):
+    assert cli_library(str(cli_library.lib), addon=False) == (0, set())
+    assert not (cli_library.lib / ".cratedigger" / "kodi").exists()
+
+
+def test_enrich_on_one_artist_covers_the_whole_library(cli_library, capsys):
+    code, posters = cli_library(str(cli_library.lib / "A"))
+    assert (code, len(posters)) == (0, 2)
+    assert "Edition posters: 2 drawn, 0 up to date" in capsys.readouterr().out
+
+
+def test_enrich_only_other_operation_skips_edition_posters(cli_library):
+    assert cli_library(str(cli_library.lib), "--only", "nfo") == (0, set())
+
+
+def test_enrich_survives_a_folder_it_cannot_write(cli_library, capsys):
+    (cli_library.lib / ".cratedigger" / "kodi").write_text("in the way")
+    code, posters = cli_library(str(cli_library.lib))
+    assert (code, posters) == (0, set())
+    assert "2 failed" in capsys.readouterr().out
+
+
+def test_enrich_keeps_posters_when_the_scan_missed_files(cli_library, monkeypatch):
+    from festival_organizer import cli
+
+    lib = str(cli_library.lib)
+    _code, before = cli_library(lib)
+    real = cli.scan_folder
+    monkeypatch.setattr(cli, "scan_folder", lambda root, cfg: real(root, cfg)[:1])
+    for _ in range(3):
+        assert cli_library(lib) == (0, before)

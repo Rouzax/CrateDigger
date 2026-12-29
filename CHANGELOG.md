@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `enrich` can make a portrait poster for each festival edition in the library (`EDC Las Vegas 2026`), for the CrateDigger add-on for Kodi that is in development. It shows the curated logo, or a set photo when there is no logo, with the name and year. Off by default; set `addon_files = true` in the `[kodi]` section to turn it on. The posters go to `.cratedigger/kodi/festivals/` in the library, and no video or existing poster is changed.
+
 ## [0.38.1] - 2026-12-17
 
 ### Changed

@@ -128,6 +128,7 @@ DEFAULT_CONFIG = {
         "username": "kodi",
         "password": "",
         "path_mapping": None,
+        "addon_files": False,
     },
     "email": {
         "smtp_host": "",
@@ -672,6 +673,11 @@ class Config:
     @property
     def kodi_enabled(self) -> bool:
         return self.kodi_settings.get("enabled", False)
+
+    @property
+    def kodi_addon_files(self) -> bool:
+        """Whether enrich writes the files the CrateDigger add-on for Kodi reads."""
+        return self.kodi_settings.get("addon_files", False)
 
     @property
     def kodi_host(self) -> str:

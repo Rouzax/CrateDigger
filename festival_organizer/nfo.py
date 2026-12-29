@@ -7,7 +7,7 @@ from pathlib import Path
 from xml.dom import minidom
 
 from festival_organizer.config import Config
-from festival_organizer.models import MediaFile, build_display_title
+from festival_organizer.models import MediaFile, build_display_title, festival_album
 
 logger = logging.getLogger(__name__)
 
@@ -39,22 +39,7 @@ def generate_nfo_xml(
         _add(root, "artist", mf.artist or "Unknown Artist")
 
     if mf.content_type == "festival_set":
-        # Route through the resolved place like build_display_title, so
-        # venue- and location-routed sets (empty mf.festival) still get a
-        # named album. The mf.festival fallback covers MediaFile instances
-        # built without the analyzer's place resolution. Stage is the last
-        # resort before a bare year, mirroring TrackSplit's album fallback.
-        if mf.place_kind in ("festival", "venue", "location") and mf.place:
-            place_name = config.get_place_display(mf.place, mf.edition)
-        else:
-            place_name = (
-                config.get_place_display(mf.festival, mf.edition) if mf.festival else ""
-            )
-        base = place_name or mf.stage
-        if base and mf.year and mf.year not in base:
-            album = f"{base} {mf.year}"
-        else:
-            album = base or mf.year
+        place_name, album = festival_album(mf, config)
     else:
         place_name = ""
         album = mf.title or mf.festival or ""

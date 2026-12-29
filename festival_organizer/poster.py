@@ -20,7 +20,7 @@ from colorsys import hsv_to_rgb, rgb_to_hsv
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 from festival_organizer.fonts import get_font_path
 
@@ -1194,4 +1194,146 @@ def generate_album_poster(
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     bg.save(str(output_path), quality=95)
+    return output_path
+
+
+# --- Edition poster (Kodi add-on) ---
+
+# Bump whenever the edition poster's composition changes, so existing ones re-render.
+EDITION_POSTER_VERSION = 1
+
+_EDITION_PHOTO_H = 900
+_EDITION_LOGO_MAX = 480
+
+
+def _darken_down(img: Image.Image, start: float, peak: int) -> Image.Image:
+    """Fade an image to black from ``start`` (fraction of the height) downwards."""
+    alpha = np.zeros((POSTER_H, POSTER_W), np.uint8)
+    first = int(POSTER_H * start)
+    ramp = peak * np.linspace(0, 1, POSTER_H - first) ** 0.8
+    alpha[first:] = ramp.astype(np.uint8)[:, None]
+    out = img.copy()
+    out.paste((0, 0, 0), (0, 0), Image.fromarray(alpha))
+    return out
+
+
+def _open_edition_image(path: Path | None) -> Image.Image | None:
+    """Load an image fully, or warn and return None so the poster can go without."""
+    if path is None:
+        return None
+    try:
+        with Image.open(path) as img:
+            img.load()
+            return img.copy()
+    except (OSError, ValueError) as e:
+        logger.warning('poster.background: status=failed path=%s error="%s"', path, e)
+        return None
+
+
+def _edition_photo_background(photo: Image.Image) -> Image.Image:
+    """Photo on top, fading into its own dark blur."""
+    rgb = photo.convert("RGB")
+    lanczos = Image.Resampling.LANCZOS
+    blurred = ImageOps.fit(rgb, (POSTER_W, POSTER_H), lanczos).filter(
+        ImageFilter.GaussianBlur(radius=40)
+    )
+    bg = ImageEnhance.Brightness(blurred).enhance(0.25)
+    mask = np.full((_EDITION_PHOTO_H, POSTER_W), 255, np.uint8)
+    fade_start = int(_EDITION_PHOTO_H * 0.60)
+    fade = np.linspace(255, 0, _EDITION_PHOTO_H - fade_start)
+    mask[fade_start:] = fade.astype(np.uint8)[:, None]
+    bg.paste(
+        ImageOps.fit(rgb, (POSTER_W, _EDITION_PHOTO_H), lanczos),
+        (0, 0),
+        Image.fromarray(mask),
+    )
+    return _darken_down(bg, 0.30, 190)
+
+
+def _paste_edition_logo(bg: Image.Image, logo: Image.Image, text_top: int) -> None:
+    """Center the logo between the top edge and the name."""
+    size = min(_EDITION_LOGO_MAX, text_top - 80)
+    if size <= 0:
+        return
+    has_alpha = logo.mode in ("RGBA", "LA", "PA")
+    tile = ImageOps.contain(
+        logo.convert("RGBA"), (size, size), Image.Resampling.LANCZOS
+    )
+    mask = tile if has_alpha else _rounded_edge_mask(tile.width, tile.height)
+    bg.paste(tile, ((POSTER_W - tile.width) // 2, (text_top - tile.height) // 2), mask)
+
+
+def generate_edition_poster(
+    output_path: Path,
+    name: str,
+    year: str,
+    logo_path: Path | None = None,
+    photo_path: Path | None = None,
+    brand_color: tuple[int, int, int] | None = None,
+) -> Path:
+    """Generate the portrait poster of one festival edition.
+
+    A logo sits on a gradient in the festival's color. Without a (readable) logo a
+    set photo fills the top; without either the gradient stands alone.
+
+    Args:
+        output_path: Where to save the poster (JPEG)
+        name: Edition name without its year; text after a comma goes below the year
+        year: Year, drawn large below the accent line; may be empty
+        logo_path: Curated logo
+        photo_path: Set photo, used only without a logo
+        brand_color: Festival color; derived from the image when not set
+
+    Returns:
+        Path to the generated poster
+    """
+    logo = _open_edition_image(logo_path)
+    photo = None if logo else _open_edition_image(photo_path)
+
+    if photo:
+        accent = brand_color or get_accent_color(photo.convert("RGB"))
+        bg = _edition_photo_background(photo)
+    else:
+        if brand_color:
+            base = _darken_brand_color(brand_color)
+        elif logo:
+            base = _extract_logo_color(logo)
+        else:
+            base = get_dominant_color_from_thumbs([])
+        accent = brand_color or _accent_from_base(base)
+        bg = _darken_down(_make_gradient_bg(base), 0.40, 150)
+    # Brand colors can be too dark to read as text on the near-black lower half.
+    accent = _ensure_contrast(*accent, min_ratio=5)
+
+    max_w = POSTER_W - 100
+    head, tail = _split_accent_slot(name)
+    lines = _word_wrap_lines([head.upper()], max_w, min_size=80)
+    font = get_font(
+        "bold",
+        min(auto_fit(line, "bold", max_w, start=130, minimum=50)[1] for line in lines),
+    )
+    draw = ImageDraw.Draw(bg)
+    line_h = font_visual_height(font)
+    y = LINE_Y - PAD_LINE_TO_ARTIST
+    for line in reversed(lines):
+        y -= line_h
+        spacing = max(2, min(14, (max_w - measure_w(font, line)) // max(len(line), 1)))
+        _draw_centered(draw, y, line, font, "white", letter_spacing=spacing)
+        y -= PAD_ARTIST_LINES
+    if logo:
+        _paste_edition_logo(bg, logo, y)
+
+    bg = _draw_glow_line(bg, LINE_Y, 400, LINE_H, accent, glow_radius=16)
+    draw = ImageDraw.Draw(bg)
+    y = LINE_Y + LINE_H + PAD_LINE_TO_FEST
+    if year:
+        font_year = get_font("bold", 190)
+        _draw_centered(draw, y, year, font_year, accent, letter_spacing=10)
+        y += font_visual_height(font_year) + PAD_YEAR_TO_DETAIL
+    if tail:
+        font_tail, _ = auto_fit(tail, "semilight", max_w, start=48, minimum=28)
+        _draw_centered(draw, y, tail, font_tail, (200, 200, 200))
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    bg.save(str(output_path), format="JPEG", quality=95)
     return output_path

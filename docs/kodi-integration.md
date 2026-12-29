@@ -127,6 +127,26 @@ cratedigger enrich ~/Music/Library/ --only cover --regenerate
 | **Plex** and generic players | For MKV files, the embedded `cover.jpg` attachment, so these players get a portrait poster instead of a landscape video frame. WebM files carry no such attachment; a player showing cover art for WebM must be reading the `{stem}-poster.jpg` sidecar instead. |
 | **TrackSplit** | For MKV files, the embedded `cover_land.<ext>` attachment, which it reads as the background for the square music covers it builds. WebM files carry no such attachment. |
 
+## Festival edition posters
+
+CrateDigger can make a portrait poster for each festival edition in your library, such as "EDC Las Vegas 2026". They are meant for the CrateDigger add-on for Kodi, which is still in development. Kodi itself and other players do not use them, so leave this off if you do not plan to use the add-on.
+
+To turn it on, add this to your `config.toml`:
+
+```toml
+[kodi]
+addon_files = true
+```
+
+The next `enrich`, or `organize --enrich`, then writes one 1000x1500 poster per edition to `.cratedigger/kodi/festivals/` inside your library. Your videos and existing posters are not changed.
+
+- **With a curated logo:** the poster shows the festival's logo, name and year. See [places: curated assets](places.md#curated-assets-logos-and-artwork) for adding one.
+- **Without a logo:** a photo from one of the edition's sets takes the logo's place. A main stage set is preferred, then the earliest one.
+
+The posters always cover the whole library, also when you run `enrich` on one folder. A poster is drawn again only when its name, logo, photo or color changed. It then gets a new file name, and the old file is deleted on the next run. Concerts, and sets where neither a place nor a stage is known, get no edition poster.
+
+With `--only`, the posters are made when `posters` is in the list.
+
 ## Jellyfin and Plex
 
 **Jellyfin** reads the same musicvideo NFO spec and artwork sidecars CrateDigger writes. No Jellyfin-specific setup is needed. Point Jellyfin at the library folder and it picks up titles, artists, genres, tags, posters, thumbs, and fanart from the sidecar files automatically. Set the library's content type to **Music videos**; it is the only type that indexes artists, which is what makes an artist-based library browsable.

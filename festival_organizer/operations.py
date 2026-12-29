@@ -31,6 +31,7 @@ from festival_organizer.fanart import (
 from festival_organizer.metadata import extract_metadata
 from festival_organizer.models import MediaFile
 from festival_organizer.paths import same_library_path
+from festival_organizer.place_art import find_curated_logo, place_brand_color
 from festival_organizer.tracklists.query import extract_tracklist_id
 
 logger = logging.getLogger(__name__)
@@ -802,36 +803,8 @@ class AlbumPosterOperation(Operation):
         )
 
     def _find_curated_logo(self, place: str, edition: str = "") -> Path | None:
-        """Find curated logo for a place from library or user-level folders.
-
-        Library lookup checks ``.cratedigger/places/<name>/`` first, then the
-        user-global :func:`paths.places_logo_dir`. Tries edition-specific path
-        first (e.g. ``places/EDC Las Vegas/logo.png``), then falls back to the
-        canonical name (e.g. ``places/EDC/logo.png``).
-        """
-        canonical = self.config.resolve_place_alias(place) if place else ""
-        if not canonical:
-            return None
-
-        names = []
-        if edition:
-            display = self.config.get_place_display(canonical, edition)
-            if display != canonical:
-                names.append(display)
-        names.append(canonical)
-
-        for name in names:
-            search_dirs: list[Path] = []
-            if self.library_root:
-                search_dirs.append(self.library_root / ".cratedigger" / "places" / name)
-            search_dirs.append(paths.places_logo_dir() / name)
-            for d in search_dirs:
-                for ext in ("jpg", "jpeg", "png", "webp"):
-                    candidate = d / f"logo.{ext}"
-                    if candidate.exists():
-                        logger.info("enrich.curated_logo: path=%s", candidate)
-                        return candidate
-        return None
+        """Find the curated logo for a place, see :func:`find_curated_logo`."""
+        return find_curated_logo(self.config, self.library_root, place, edition)
 
     def _find_dj_artwork(self, folder: Path) -> Path | None:
         """Find DJ artwork URL from media files in folder, download and cache."""
@@ -1021,13 +994,7 @@ class AlbumPosterOperation(Operation):
 
     def _place_brand_color(self, mf: MediaFile) -> tuple[int, int, int] | None:
         """Brand color for mf's place/edition from places.json, or None."""
-        from festival_organizer.poster import _hex_to_rgb
-
-        fc = self.config.place_config.get(mf.place, {})
-        color_hex = fc.get("editions", {}).get(mf.edition, {}).get("color") or fc.get(
-            "color"
-        )
-        return _hex_to_rgb(color_hex) if color_hex else None
+        return place_brand_color(self.config, mf)
 
     def _warm_backgrounds(self, video_folder: Path, mf: MediaFile) -> None:
         """Warm artwork caches once per run so every level can resolve its background."""
