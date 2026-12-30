@@ -171,7 +171,31 @@ CrateDigger paces its 1001Tracklists traffic in two ways:
 
 If 1001Tracklists refuses a request, CrateDigger waits 30 seconds and retries, for about two minutes. If the site still refuses, CrateDigger asks it for nothing more in that run. Files that need a page from the site are left unchanged and listed as `Not checked` in the summary. To continue, open [1001tracklists.com](https://www.1001tracklists.com) in your browser, solve the captcha, and run `identify` again later. A script that runs `identify` first can go on with its next step.
 
-The page of a tracklist is kept for 6 hours. If you have the same set twice, such as a full and a smaller version in two folders, the second copy uses that page and the site is asked only once. Running `identify` again on the same file always fetches the current page, and so does `--ignore-stored-url`.
+The page of a tracklist is kept for 6 hours. If you have the same set twice, such as a full and a smaller version in two folders, the second copy uses that page and the site is asked only once. When `identify` looks up the same file again, it always fetches the current page, and so does `--regenerate` for any file.
+
+### Which sets are checked
+
+1001Tracklists blocks a visitor that asks for too many pages, and older tracklists rarely change. So `identify --auto` on a folder does not look at every set in every run:
+
+| Set was held | Checked |
+|---|---|
+| less than 60 days ago | every week |
+| less than a year ago, or the date is unknown | every 4 weeks |
+| longer ago | every 12 weeks |
+
+Each tracklist has its own fixed week, so every weekly run asks for a similar number of pages. Two copies of the same set are due in the same week and share one page. Sets that are not due stay as they are, and the summary counts them as `not_due`. A set that could not be checked, for example because the site refused, stays due until a check succeeds.
+
+These are always looked up:
+
+- a file that has no tracklist yet; these go first
+- a single file you name, instead of a folder
+- everything, when you use `--check-all` or `--regenerate`, or when `identify` asks you to choose
+
+A correction on 1001Tracklists to an older set reaches your file up to 4 or 12 weeks later. So does an improvement to the tags in a new CrateDigger version. `--check-all` brings them in at once, but in a large library it can lead to a block.
+
+If you run `identify` less often than once a week, a set is checked in the first run after its fixed week. To change the pace, set [`recheck_weeks`](configuration.md#tracklists).
+
+### Caches
 
 Two local caches make subsequent runs faster:
 

@@ -12,7 +12,7 @@ Logging:
         - identify.export.dj_artwork (INFO): DJ artwork URL found
         - identify.canary.suppressed (DEBUG): Duplicate canary breakage suppressed
         - identify.dj.fetch_failed (DEBUG): DJ profile page request failed
-        - session.validate_failed (DEBUG): Session validation request failed
+        - session.expired (INFO): Page rendered for a visitor; signing in again once
         - session.cookie_save_failed (DEBUG): Could not persist cookies
         - session.cookie_restore_failed (DEBUG): Could not load cached cookies
         - session.cookie_not_found (DEBUG): Cookie file does not exist at path
@@ -32,9 +32,12 @@ import random
 import re
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 import requests
 
@@ -49,6 +52,9 @@ from festival_organizer.normalization import (
 from festival_organizer.tracklists import canary
 from festival_organizer.tracklists.page_cache import PageCache
 from festival_organizer.tracklists.scoring import SearchResult
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
@@ -738,6 +744,11 @@ class TracklistSession:
                 "Accept-Language": "en-US,en;q=0.9",
             }
         )
+        # Set when signing in again did not help either; no further requests then.
+        self.signed_out = False
+        self._credentials: tuple[str, str] | None = None
+        # Requests to the site by the first part of the address.
+        self.requests: Counter[str] = Counter()
         # (page_type, frozenset(missing)) pairs already reported at
         # WARNING this session. See _run_canary.
         self._canary_seen: set[tuple[str, frozenset[str]]] = set()
@@ -795,10 +806,19 @@ class TracklistSession:
                 time.sleep(remaining)
 
     def login(self, email: str, password: str) -> None:
-        """Login or restore cached session. Raises AuthenticationError on failure."""
-        # Try restoring cached cookies first
-        if self._restore_cookies(email) and self._validate_session():
-            return
+        """Login or restore cached session. Raises AuthenticationError on failure.
+
+        Restored cookies are taken as good without asking the site. The first page
+        that shows otherwise makes export_tracklist sign in again.
+        """
+        self._credentials = (email, password)
+        if not self._restore_cookies(email):
+            self._sign_in(email, password)
+
+    def _sign_in(self, email: str, password: str) -> None:
+        # One attempt per session: when the next page is still a visitor's page,
+        # another attempt would not change that.
+        self._credentials = None
 
         # Visit site first to get initial cookies (guid)
         self._request("GET", f"{BASE_URL}/", signing_in=True)
@@ -822,9 +842,6 @@ class TracklistSession:
         cookies = {c.name: c for c in self._session.cookies}
         if "sid" not in cookies or "uid" not in cookies:
             raise AuthenticationError("Login succeeded but missing session cookies")
-
-        if not self._validate_session():
-            raise AuthenticationError("Login succeeded but session validation failed")
 
         self._save_cookies(email)
 
@@ -875,6 +892,34 @@ class TracklistSession:
         results = self._parse_search_results(resp.text)
         return results
 
+    def fetch_tracklist_page(self, url: str, max_retries: int = 5) -> tuple[str, str]:
+        """(address after redirects, html) of a tracklist page.
+
+        When the session turns out to have ended, signs in again, once per session.
+        The page returned can still be a visitor's page.
+        """
+        address, html = self._get_page(url, max_retries)
+        if self._credentials and _is_signed_out(html, html):
+            logger.info("session.expired: action=sign_in")
+            self._session.cookies.clear()
+            try:
+                self._sign_in(*self._credentials)
+            except RateLimitError:
+                raise
+            except TracklistError:
+                self.signed_out = True
+                raise
+            address, html = self._get_page(url, max_retries)
+        return address, html
+
+    def _get_page(self, url: str, max_retries: int) -> tuple[str, str]:
+        resp = self._request("GET", url, max_retries=max_retries)
+        if resp.status_code >= 400:
+            raise TracklistError(
+                f"Tracklist page not available (status {resp.status_code})"
+            )
+        return resp.url, resp.text
+
     def export_tracklist(
         self,
         tracklist_id: str | None,
@@ -904,25 +949,14 @@ class TracklistSession:
         if stored:
             actual_url, page_html = stored
         else:
-            page_resp = self._request("GET", page_url)
-            if page_resp.status_code >= 400:
-                raise TracklistError(
-                    f"Tracklist page not available (status {page_resp.status_code})"
-                )
-            actual_url, page_html = page_resp.url, page_resp.text  # After redirects
+            actual_url, page_html = self.fetch_tracklist_page(page_url)
 
         # Parse the page once; all four tracklist-page parsers share this soup.
         page_soup = _to_soup(page_html)
 
-        # A logged-out session gets a page shell with no track rows at all
-        # (1001TL only renders tracklist content to signed-in users). Every
-        # logged-in page carries a logout affordance; a rows-less page
-        # without one means the session died, so fail loudly instead of
-        # skipping file after file with empty chapters.
-        if (
-            "logout.html" not in page_html
-            and page_soup.select_one("div.tlpItem.tlpTog") is None
-        ):
+        # Fail loudly instead of skipping file after file with empty chapters.
+        if _is_signed_out(page_html, page_soup):
+            self.signed_out = True
             raise AuthenticationError(
                 "1001Tracklists session is not logged in; tracklist pages "
                 "render without track data"
@@ -1115,8 +1149,12 @@ class TracklistSession:
         """
         if self.rate_limited:
             raise RateLimitError(_RATE_LIMITED)
+        if self.signed_out:
+            raise AuthenticationError("Not signed in to 1001Tracklists")
         self.throttle()
         for attempt in range(max_retries):
+            kind = urlsplit(url).path.strip("/").split("/")[0] or "home"
+            self.requests[kind] += 1
             try:
                 self._last_request_time = time.monotonic()
                 if method.upper() == "GET":
@@ -1125,6 +1163,9 @@ class TracklistSession:
                     resp = self._session.post(
                         url, data=data, headers=headers, timeout=30
                     )
+
+                # Every redirect was a request to the site as well.
+                self.requests[kind] += len(getattr(resp, "history", ()))
 
                 # Rate limit detection
                 if (
@@ -1278,7 +1319,7 @@ class TracklistSession:
         # The address comes from a video's tags, so it can be anything.
         if not tracklist_url.startswith(f"{BASE_URL}/tracklist/"):
             return []
-        page = self._request("GET", tracklist_url, max_retries=2).text
+        _, page = self.fetch_tracklist_page(tracklist_url, max_retries=2)
         h1 = BeautifulSoup(page, "html.parser").find("h1")
         if h1 is None:
             return []
@@ -1317,28 +1358,12 @@ class TracklistSession:
                 f"(slug='{dj_slug}')",
             )
             return _parse_dj_profile(resp.text)
-        except RateLimitError:
+        except (RateLimitError, AuthenticationError):
             # The caller stores what it gets for months; empty is not the truth here.
             raise
         except TracklistError:
             logger.debug("identify.dj.fetch_failed: slug=%s", dj_slug)
         return empty
-
-    def _validate_session(self) -> bool:
-        """Check if current session is still valid. Raises RateLimitError on a block."""
-        try:
-            resp = self._request(
-                "GET", f"{BASE_URL}/my/", max_retries=2, signing_in=True
-            )
-            text = resp.text.lower()
-            if "login-form" in text or "please log in" in text:
-                return False
-            return "logout" in text or "/my/" in resp.url
-        except RateLimitError:
-            raise
-        except TracklistError as e:
-            logger.debug('session.validate_failed: error="%s"', e)
-            return False
 
     def _save_cookies(self, email: str) -> None:
         """Save session cookies to cache file."""
@@ -1821,6 +1846,18 @@ def event_logo_url(html: str) -> str:
     el = BeautifulSoup(html, "html.parser").select_one('meta[property="og:image"]')
     url = str(el.get("content") or "") if el else ""
     return "" if "/images/static/" in url else url
+
+
+def _is_signed_out(page_html: str, page: "str | BeautifulSoup") -> bool:
+    """Whether a tracklist page was rendered for a visitor; *page* may be parsed.
+
+    A visitor gets a page shell with no track rows at all. Every page for a signed-in
+    user carries a logout link.
+    """
+    return (
+        "logout.html" not in page_html
+        and _to_soup(page).select_one("div.tlpItem.tlpTog") is None
+    )
 
 
 def _is_challenge(text: str) -> bool:

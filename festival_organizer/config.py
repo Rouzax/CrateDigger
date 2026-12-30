@@ -106,6 +106,9 @@ DEFAULT_CONFIG = {
         "delay_seconds": 10,
         "chapter_language": "eng",
         "auto_select": False,
+        # Weeks between two checks of an identified set: under 60 days old, under
+        # a year, older. 0 = every run.
+        "recheck_weeks": [1, 4, 12],
         # Cap on the set-level CRATEDIGGER_1001TL_GENRES tag: keep only the
         # top-N most frequent per-track genres. Ties are broken by first
         # appearance, so the result is deterministic. Set to 0 to disable
@@ -432,6 +435,24 @@ class Config:
     def tracklists_settings(self) -> dict:
         """Settings for tracklist chapter operations."""
         return self._data.get("tracklists", {})
+
+    @property
+    def recheck_weeks(self) -> tuple[int, int, int]:
+        """Weeks between two checks of a recent, a middle-aged and an old set."""
+        value = self._data.get("tracklists", {}).get("recheck_weeks")
+        if (
+            isinstance(value, list)
+            and len(value) == 3
+            and all(type(n) is int and n >= 0 for n in value)
+        ):
+            return (value[0], value[1], value[2])
+        if value is not None:
+            logger.warning(
+                "config.invalid_value: key=tracklists.recheck_weeks value=%r using=%s",
+                value,
+                [1, 4, 12],
+            )
+        return (1, 4, 12)
 
     @property
     def overlay_chapters(self) -> bool:

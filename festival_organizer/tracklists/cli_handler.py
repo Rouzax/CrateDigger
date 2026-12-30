@@ -3,7 +3,9 @@
 Logging:
     Logger: 'festival_organizer.tracklists.cli_handler'
     Key events:
-        - identify.not_checked (INFO): File left alone because the site refuses requests
+        - identify.not_checked (INFO): File left alone because the site refuses requests or the sign-in
+        - identify.not_due (INFO): File left alone because its tracklist is not due for a check
+        - identify.requests (INFO): Requests to the site in this run, by kind
         - identify.stored_url (INFO): Stored URL decision (reuse/skip/research)
         - identify.direct_input (DEBUG): Direct URL or ID supplied
         - identify.youtube_lookup (INFO): Watch-URL lookup resolved tracklist(s) by embedded video id (with hit count)
@@ -56,6 +58,7 @@ from festival_organizer.mkv_tags import (
 )
 from festival_organizer.scanner import scan_folder
 from festival_organizer.tracklists.api import (
+    AuthenticationError,
     RateLimitError,
     Track,
     TracklistError,
@@ -91,6 +94,7 @@ from festival_organizer.tracklists.query import (
     expand_aliases_in_query,
     extract_tracklist_id,
 )
+from festival_organizer.tracklists.recheck import RecheckSchedule
 from festival_organizer.tracklists.scoring import (
     SearchResult,
     parse_query,
@@ -229,6 +233,60 @@ def _print_tagged_metadata_from_stored(
         console.print(f"{' ' * indent}[dim]Tagged: {escape(', '.join(parts))}[/dim]")
 
 
+# Results of a good page whose tracklist has no usable start times for this file. The
+# file agrees with its tracklist as far as it can, so they count as a check. An empty
+# page does not: it says nothing about the tracklist.
+_NO_PLAYER = "no matching player"
+_NO_CHAPTERS = "no chapters parsed"
+_ONE_CHAPTER = "only 1 chapter"
+_EMPTY_PAGE = "no tracks on the page"
+
+
+def _stored_id(stored: dict | None) -> str:
+    """ID of the tracklist a file was identified with, or an empty text."""
+    if not stored:
+        return ""
+    if stored.get("id"):
+        return stored["id"]
+    try:
+        return extract_tracklist_id(stored.get("url") or "")
+    except ValueError:
+        return ""
+
+
+def _select_due(
+    files: list[Path], schedule: RecheckSchedule, remember: bool
+) -> list[Path]:
+    """The files to look up.
+
+    Files without a tracklist come first: when the site starts refusing, they are the
+    ones that have waited for something.
+    """
+    new: list[Path] = []
+    due: list[Path] = []
+    for file in files:
+        stored = extract_stored_tracklist_info(file)
+        tracklist_id = _stored_id(stored)
+        if not stored or not tracklist_id:
+            new.append(file)
+        elif schedule.is_due(
+            file, tracklist_id, stored.get("date") or "", remember=remember
+        ):
+            due.append(file)
+        else:
+            logger.info("identify.not_due: file=%s id=%s", file.name, tracklist_id)
+    return new + due
+
+
+def _print_signed_out(console: Console) -> None:
+    console.print(
+        "[yellow]1001Tracklists ended the session, and signing in again did not "
+        "help.[/yellow] Files that need a page from the site are not checked in this "
+        "run and stay as they are. Check your 1001Tracklists email and password, and "
+        "run identify again."
+    )
+
+
 def _print_blocked(console: Console) -> None:
     console.print(
         "[yellow]1001Tracklists is refusing requests and wants a captcha.[/yellow] "
@@ -297,12 +355,27 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
         return 1
 
     total_start = time.perf_counter()
+    schedule = RecheckSchedule(config.recheck_weeks)
+    use_schedule = (
+        auto_select
+        and root.is_dir()
+        and not ignore_stored
+        and not tracklist_input
+        and not getattr(args, "check_all", False)
+    )
 
     with StepProgress(con, enabled=not suppressed) as spinner:
-        spinner.update("Signing in to 1001Tracklists...")
+        found = len(files)
+        if use_schedule:
+            spinner.update("Looking up which files are due for a check...")
+            files = _select_due(files, schedule, remember=not preview)
+        not_due = found - len(files)
+
         blocked = False
         try:
-            session.login(email, password)
+            if files:
+                spinner.update("Signing in to 1001Tracklists...")
+                session.login(email, password)
         except RateLimitError:
             blocked = True
         except TracklistError as e:
@@ -312,7 +385,7 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
 
         rows = {
             "Source": str(root),
-            "Files": str(len(files)),
+            "Files": f"{len(files)} of {found} due" if not_due else str(found),
             "Mode": "preview" if preview else "embed",
             "Select": "auto" if auto_select else "interactive",
         }
@@ -349,7 +422,7 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
         prev_file_start: float | None = None
         for i, filepath in enumerate(files):
             _file_var.set(filepath.name)
-            if session.rate_limited and not auto_select:
+            if (session.rate_limited or session.signed_out) and not auto_select:
                 # Asking which tracklist to use is pointless when none can be fetched.
                 not_checked.extend(f.name for f in files[i:])
                 break
@@ -390,14 +463,17 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
                 con.print("\nAborted by user.")
                 aborted = True
                 break
-            except RateLimitError:
+            except (RateLimitError, AuthenticationError) as e:
                 # Later files may still have a page from an earlier run.
                 logger.info("identify.not_checked: file=%s", filepath.name)
                 not_checked.append(filepath.name)
                 if not blocked:
                     blocked = True
                     spinner.stop()
-                    _print_blocked(con)
+                    if isinstance(e, RateLimitError):
+                        _print_blocked(con)
+                    else:
+                        _print_signed_out(con)
                     spinner.start()
                 continue
             except TracklistError as e:
@@ -415,6 +491,8 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
             if stat_key in ("updated", "up_to_date", "previewed"):
                 tagged_count += 1
                 stored = extract_stored_tracklist_info(filepath)
+                if not preview and _stored_id(stored):
+                    schedule.checked(filepath, _stored_id(stored))
                 fest = stored.get("festival", "") if stored else ""
                 if fest:
                     tagged_festivals[fest] = tagged_festivals.get(fest, 0) + 1
@@ -422,6 +500,8 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
                 stored = extract_stored_tracklist_info(filepath)
                 if not stored or not stored.get("url"):
                     unmatched_files.append(filepath.name)
+                elif not preview and detail in (_NO_PLAYER, _NO_CHAPTERS, _ONE_CHAPTER):
+                    schedule.checked(filepath, _stored_id(stored))
             elif stat_key == "error":
                 unmatched_files.append(filepath.name)
 
@@ -446,6 +526,13 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
     total_elapsed = time.perf_counter() - total_start
     if not_checked:
         stats["not_checked"] = len(not_checked)
+    if not_due:
+        stats["not_due"] = not_due
+    logger.info(
+        "identify.requests: %s",
+        " ".join(f"{kind}={n}" for kind, n in sorted(session.requests.items()))
+        or "none=0",
+    )
 
     # Summary
     con.print()
@@ -874,6 +961,9 @@ def _fetch_and_embed(
             tracklist_id, full_url=url, for_file=filepath, refresh=regenerate
         )
 
+    if not export.tracks:
+        return ("skipped", "skipped", _EMPTY_PAGE)
+
     # When the search-results date is absent (or this is a stored-URL
     # re-enrichment that never carried one), fall back to the event date
     # captured from the h1 tail so CRATEDIGGER_1001TL_DATE still gets written
@@ -909,25 +999,25 @@ def _fetch_and_embed(
                 youtube_id or "",
                 duration_seconds or 0,
             )
-            if not preview:
-                embed_chapters(
-                    filepath,
-                    [],  # empty -> embed_chapters leaves existing chapters intact
-                    tracklist_url=export.url,
-                    tracklist_title=export.title,
-                    tracklist_id=tracklist_id,
-                    tracklist_date=effective_date,
-                    genres=list(export.genres),
-                    dj_artwork_url=export.dj_artwork_url,
-                    stage_text=export.stage_text,
-                    sources_by_type=export.sources_by_type,
-                    dj_artists=export.dj_artists,
-                    country=export.country,
-                    location=export.location,
-                    dj_cache=session._dj_cache,
-                    youtube_id=persisted_youtube_id,
-                )
-            return ("skipped", "skipped", "no matching player")
+            if not preview and not embed_chapters(
+                filepath,
+                [],  # empty -> embed_chapters leaves existing chapters intact
+                tracklist_url=export.url,
+                tracklist_title=export.title,
+                tracklist_id=tracklist_id,
+                tracklist_date=effective_date,
+                genres=list(export.genres),
+                dj_artwork_url=export.dj_artwork_url,
+                stage_text=export.stage_text,
+                sources_by_type=export.sources_by_type,
+                dj_artists=export.dj_artists,
+                country=export.country,
+                location=export.location,
+                dj_cache=session._dj_cache,
+                youtube_id=persisted_youtube_id,
+            ):
+                return ("error", "error", "mkvpropedit failed")
+            return ("skipped", "skipped", _NO_PLAYER)
         selected_player = matched_ordinal
         logger.info(
             "identify.player.match: file=%s player=%d yt_id=%s",
@@ -976,26 +1066,26 @@ def _fetch_and_embed(
         )
     except ValueError:
         logger.debug("identify.skip: file=%s reason=parse_failed", filepath.name)
-        if not preview:
-            # Tag file with URL for future pickup
-            embed_chapters(
-                filepath,
-                [],
-                tracklist_url=export.url,
-                tracklist_title=export.title,
-                tracklist_id=tracklist_id,
-                tracklist_date=effective_date,
-                genres=set_genres,
-                dj_artwork_url=export.dj_artwork_url,
-                stage_text=export.stage_text,
-                sources_by_type=export.sources_by_type,
-                dj_artists=export.dj_artists,
-                country=export.country,
-                location=export.location,
-                dj_cache=session._dj_cache,
-                youtube_id=persisted_youtube_id,
-            )
-        return ("skipped", "skipped", "no chapters parsed")
+        # Tag file with URL for future pickup
+        if not preview and not embed_chapters(
+            filepath,
+            [],
+            tracklist_url=export.url,
+            tracklist_title=export.title,
+            tracklist_id=tracklist_id,
+            tracklist_date=effective_date,
+            genres=set_genres,
+            dj_artwork_url=export.dj_artwork_url,
+            stage_text=export.stage_text,
+            sources_by_type=export.sources_by_type,
+            dj_artists=export.dj_artists,
+            country=export.country,
+            location=export.location,
+            dj_cache=session._dj_cache,
+            youtube_id=persisted_youtube_id,
+        ):
+            return ("error", "error", "mkvpropedit failed")
+        return ("skipped", "skipped", _NO_CHAPTERS)
 
     # Assemble overlay ("w/") chapters on top of the anchor chapters, then trim
     # to the media duration and derive the final Chapter list. With
@@ -1050,7 +1140,7 @@ def _fetch_and_embed(
 
     if not chapters:
         logger.debug("identify.skip: file=%s reason=no_chapters", filepath.name)
-        return ("skipped", "skipped", "no chapters parsed")
+        return ("skipped", "skipped", _NO_CHAPTERS)
 
     if len(chapters) < 2:
         logger.debug(
@@ -1058,25 +1148,25 @@ def _fetch_and_embed(
             filepath.name,
             len(chapters),
         )
-        if not preview:
-            embed_chapters(
-                filepath,
-                [],
-                tracklist_url=export.url,
-                tracklist_title=export.title,
-                tracklist_id=tracklist_id,
-                tracklist_date=effective_date,
-                genres=set_genres,
-                dj_artwork_url=export.dj_artwork_url,
-                stage_text=export.stage_text,
-                sources_by_type=export.sources_by_type,
-                dj_artists=export.dj_artists,
-                country=export.country,
-                location=export.location,
-                dj_cache=session._dj_cache,
-                youtube_id=persisted_youtube_id,
-            )
-        return ("skipped", "skipped", "only 1 chapter")
+        if not preview and not embed_chapters(
+            filepath,
+            [],
+            tracklist_url=export.url,
+            tracklist_title=export.title,
+            tracklist_id=tracklist_id,
+            tracklist_date=effective_date,
+            genres=set_genres,
+            dj_artwork_url=export.dj_artwork_url,
+            stage_text=export.stage_text,
+            sources_by_type=export.sources_by_type,
+            dj_artists=export.dj_artists,
+            country=export.country,
+            location=export.location,
+            dj_cache=session._dj_cache,
+            youtube_id=persisted_youtube_id,
+        ):
+            return ("error", "error", "mkvpropedit failed")
+        return ("skipped", "skipped", _ONE_CHAPTER)
 
     # Check for duplicates
     existing = extract_existing_chapters(filepath)

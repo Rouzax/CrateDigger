@@ -157,7 +157,17 @@ To fix this, rename the file to include the `[youtubeid]` suffix from the correc
 
 If 1001Tracklists returns a rate-limit response, CrateDigger waits 30 seconds and retries, for about two minutes. If the site still refuses, the files that need a page from it are left unchanged and listed as `Not checked`. Open [1001tracklists.com](https://www.1001tracklists.com) in your browser, solve the captcha, and run `identify` again later.
 
+In a folder where every set already has a tracklist, `identify --auto` checks only the sets that are due. `--check-all` and `--regenerate` ask for every page, which in a large library can lead to a block. See [which sets are checked](tracklists.md#which-sets-are-checked).
+
 Increase the delay between files to reduce the chance of hitting rate limits: set `tracklists.delay_seconds` in your config (default: 10 seconds).
+
+### identify did not pick up a correction on 1001Tracklists
+
+The set was probably not due for a check; the summary counts such sets as `not_due`. Name the file itself and it is checked at once:
+
+```bash
+cratedigger identify "/path/to/recording.mkv" --auto
+```
 
 ### "Monthly export limit (30) exceeded"
 

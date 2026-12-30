@@ -200,6 +200,7 @@ password = ""
 delay_seconds = 10
 chapter_language = "eng"
 auto_select = false
+recheck_weeks = [1, 4, 12]
 genre_top_n = 5
 overlay_chapters = true
 overlay_fold_seconds = 20
@@ -215,6 +216,7 @@ Settings for 1001Tracklists integration. See [Tracklists integration](tracklists
 | `delay_seconds` | Pause between files during identify (default: `10`); override per run with `--delay` |
 | `chapter_language` | Language code embedded in chapter names (default: `"eng"`) |
 | `auto_select` | Set to `true` to make `--auto` the default for `identify` (default: `false`) |
+| `recheck_weeks` | Weeks between two checks of a set that already has a tracklist, when `identify` chooses automatically for a folder: held less than 60 days ago, less than a year ago, and longer ago (default: `[1, 4, 12]`). `0` means every run. See [which sets are checked](tracklists.md#which-sets-are-checked) |
 | `genre_top_n` | Maximum genres written to the album-level tag; tallied by frequency, ties broken by first appearance; `0` disables the cap (default: `5`) |
 | `overlay_chapters` | When `true` (default), "w/" overlay tracks are processed and either folded into the host chapter or given their own chapter; when `false`, overlays are ignored and only main-track chapters are written |
 | `overlay_fold_seconds` | Seconds after the host main track an overlay must enter to become its own chapter; overlays inside the window fold in as `Artist A vs. Artist B - Title A vs. Title B`; `0` gives every timecoded overlay its own chapter; a large value folds everything (default: `20`) |

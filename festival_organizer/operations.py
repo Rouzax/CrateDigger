@@ -908,13 +908,13 @@ class AlbumPosterOperation(Operation):
 
             api = TracklistSession()
             api.login(email, password)
-            resp = api._request("GET", tracklist_url)
+            _, page = api.fetch_tracklist_page(tracklist_url)
             api._run_canary(
                 "tracklist page",
-                canary.check_tracklist_page(resp.text),
+                canary.check_tracklist_page(page),
                 tracklist_url,
             )
-            slugs = _extract_profile_slugs(resp.text)
+            slugs = _extract_profile_slugs(page)
             if not slugs:
                 logger.debug(
                     "enrich.dj_artwork_fallback: status=skipped reason=no_slugs"

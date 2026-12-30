@@ -86,13 +86,13 @@ def test_a_block_on_an_artist_page_stores_no_empty_profile(
 
 
 @pytest.mark.parametrize("refusal", [BLOCK, (429, "")])
-def test_a_block_while_checking_the_sign_in_is_noticed(monkeypatch, tmp_path, refusal):
+def test_a_block_while_signing_in_is_noticed(monkeypatch, tmp_path, refusal):
     session, asked = _session(monkeypatch, tmp_path, lambda _url: refusal)
-    monkeypatch.setattr(session, "_restore_cookies", lambda _email: True)
+    monkeypatch.setattr(session, "_restore_cookies", lambda _email: False)
     with pytest.raises(RateLimitError):
         session.login("a", "b")
     assert session.rate_limited
-    assert all(url.endswith("/my/") for url in asked)
+    assert set(asked) == {"https://www.1001tracklists.com/"}
 
 
 def test_a_second_copy_of_a_set_needs_no_request(monkeypatch, tmp_path):
@@ -202,7 +202,9 @@ class _Run:
         for name in outcomes:
             (tmp_path / name).write_bytes(b"x")
         self.seen: list[str] = []
-        session = MagicMock(rate_limited=False, last_request_time=last_request)
+        session = MagicMock(
+            rate_limited=False, signed_out=False, last_request_time=last_request
+        )
         self.session = session
 
         def refuse(*_a):

@@ -70,6 +70,9 @@ password = ""
 delay_seconds = 10
 chapter_language = "eng"
 auto_select = false
+# Weeks between two checks of a set that has a tracklist, for "identify --auto" on a
+# folder: held less than 60 days ago, less than a year ago, longer ago. 0 = every run.
+recheck_weeks = [1, 4, 12]
 # Cap on per-track genres collected into the album-level tag. 0 disables the cap.
 genre_top_n = 5
 # Layered "w/" overlay chapters (see docs/tracklists.md).

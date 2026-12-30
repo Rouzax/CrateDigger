@@ -3,6 +3,7 @@
 import io
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -52,7 +53,9 @@ def test_event_logos_follow_the_tracklist_heading(tmp_path, monkeypatch):
     monkeypatch.setattr(
         session,
         "_request",
-        lambda _m, url, **_k: type("R", (), {"text": pages[url]})(),
+        lambda _m, url, **_k: SimpleNamespace(
+            status_code=200, url=url, text=pages[url]
+        ),
     )
     assert session.fetch_event_logos(f"{BASE_URL}/tracklist/x/") == [
         ("Some Fest", LOGO)

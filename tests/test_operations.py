@@ -1791,15 +1791,14 @@ def test_album_poster_dj_artwork_fallback_from_tracklist(tmp_path):
 
     op = AlbumPosterOperation(config=config, library_root=lib)
 
-    mock_resp = MagicMock()
-    mock_resp.text = '<h1><a href="/dj/martingarrix/">MG</a> @ X</h1>'
+    page = '<h1><a href="/dj/martingarrix/">MG</a> @ X</h1>'
 
     # Mock analyse_file to return our mf (with tracklists_url, no dj_artwork_url)
     with patch("festival_organizer.analyzer.analyse_file", return_value=mf):
         with patch("festival_organizer.tracklists.api.TracklistSession") as MockSession:
             api_instance = MockSession.return_value
             api_instance.login.return_value = None
-            api_instance._request.return_value = mock_resp
+            api_instance.fetch_tracklist_page.return_value = ("https://x", page)
             api_instance._fetch_dj_profile.return_value = {
                 "artwork_url": "https://cdn.1001tracklists.com/images/dj/martingarrix.jpg",
                 "aliases": [],

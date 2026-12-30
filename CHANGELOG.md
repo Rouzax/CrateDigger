@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `identify --check-all` checks every set, also those that are not due yet.
+
+### Changed
+
+- `identify --auto` on a folder no longer asks 1001Tracklists for the page of every set in every run, because the site blocks a client that asks for too many. A set held less than 60 days ago is checked every week, one up to a year old every 4 weeks, and an older one every 12 weeks. Sets without a tracklist, and a single file you name, are always looked up. A correction to an older set, or a tag improvement in a new CrateDigger version, therefore arrives later. Change the pace with `recheck_weeks` in the `[tracklists]` section; `[0, 0, 0]` checks everything in every run, as before.
+- The summary of `identify` counts the sets that were left for a later week as `not_due`. When no set is due, `identify` does not sign in.
+- `identify --auto` on a folder looks up files without a tracklist first.
+
+### Fixed
+
+- `identify` no longer asks for a 1001Tracklists page that has stopped existing to see whether you are signed in. When your session has ended it signs in again once. If that does not help, it asks the site for nothing more in that run and lists the files as `Not checked`.
+- A tracklist page without any tracks no longer changes a file; it is reported as `no tracks on the page`.
+- A file whose details could not be written is reported as an error, also when its tracklist has no usable start times.
+
 ## [0.40.1] - 2026-12-30
 
 ### Security

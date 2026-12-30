@@ -526,6 +526,13 @@ def identify(
             show_default=False,
         ),
     ] = False,
+    check_all: Annotated[
+        bool,
+        typer.Option(
+            "--check-all",
+            help="With --auto: also check sets that are not due yet",
+        ),
+    ] = False,
     delay: Annotated[
         int | None,
         typer.Option("--delay", help="Delay between files, seconds (default: 10)"),
