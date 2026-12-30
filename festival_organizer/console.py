@@ -618,6 +618,7 @@ def identify_summary_panel(
     festivals: dict[str, int] | None = None,
     unmatched: list[str] | None = None,
     elapsed_s: float | None = None,
+    not_checked: list[str] | None = None,
 ) -> Panel:
     """Summary panel for the identify command with metadata breakdown."""
     body = Text()
@@ -657,14 +658,15 @@ def identify_summary_panel(
         if remaining > 0:
             body.append(f", ... +{remaining} more", style="dim")
 
-    # Unmatched files
-    if unmatched:
-        body.append("\n")
-        body.append("Unmatched: ", style="bold")
-        body.append(str(len(unmatched)), style="yellow")
-        body.append(f" ({', '.join(unmatched[:5])})", style="yellow")
-        if len(unmatched) > 5:
-            body.append(f", ... +{len(unmatched) - 5} more", style="dim")
+    # Files that need attention
+    for label, names in (("Unmatched", unmatched), ("Not checked", not_checked)):
+        if names:
+            body.append("\n")
+            body.append(f"{label}: ", style="bold")
+            body.append(str(len(names)), style="yellow")
+            body.append(f" ({', '.join(names[:5])})", style="yellow")
+            if len(names) > 5:
+                body.append(f", ... +{len(names) - 5} more", style="dim")
 
     if elapsed_s is not None:
         body.append("\n\n")

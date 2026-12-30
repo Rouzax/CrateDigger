@@ -527,7 +527,7 @@ def identify(
     ] = False,
     delay: Annotated[
         int | None,
-        typer.Option("--delay", help="Delay between files, seconds (default: 5)"),
+        typer.Option("--delay", help="Delay between files, seconds (default: 10)"),
     ] = None,
     config: ConfigOpt = None,
     quiet: QuietOpt = False,

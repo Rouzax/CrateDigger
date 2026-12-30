@@ -99,7 +99,7 @@ DEFAULT_CONFIG = {
     "tracklists": {
         "email": "",
         "password": "",
-        "delay_seconds": 5,
+        "delay_seconds": 10,
         "chapter_language": "eng",
         "auto_select": False,
         # Cap on the set-level CRATEDIGGER_1001TL_GENRES tag: keep only the

@@ -517,6 +517,8 @@ class AlbumPosterOperation(Operation):
         # Set when Deezer or MusicBrainz stops answering; later posters this
         # run use what is cached instead of waiting out a timeout each.
         self._deezer_down = False
+        # Set when 1001TL refuses requests; asking again only prolongs that.
+        self._tracklists_blocked = False
         self._spotify_deps: dict | None = None
 
     @property
@@ -888,6 +890,8 @@ class AlbumPosterOperation(Operation):
 
         Returns local cached path or None on failure.
         """
+        if self._tracklists_blocked:
+            return None
         try:
             email, password = self.config.tracklists_credentials
             if not email or not password:
@@ -928,6 +932,9 @@ class AlbumPosterOperation(Operation):
 
             return self._download_dj_artwork(dj_artwork_url, artist)
         except Exception as e:
+            from festival_organizer.tracklists.api import RateLimitError
+
+            self._tracklists_blocked = isinstance(e, RateLimitError)
             logger.debug('enrich.dj_artwork_fallback: status=failed error="%s"', e)
             return None
 

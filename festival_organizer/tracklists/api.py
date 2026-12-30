@@ -47,6 +47,7 @@ from festival_organizer.normalization import (
     normalize_genre,
 )
 from festival_organizer.tracklists import canary
+from festival_organizer.tracklists.page_cache import PageCache
 from festival_organizer.tracklists.scoring import SearchResult
 
 logger = logging.getLogger(__name__)
@@ -80,7 +81,9 @@ _SPOTIFY_ARTIST_HREF_RE = re.compile(
 # modest without dominating wall-clock time on fresh caches. Between-files
 # politeness is handled by the CLI orchestrator, not here, so this value is
 # deliberately much smaller than the user-configurable tracklists.delay_seconds.
-INTRA_REQUEST_DELAY = 0.5
+INTRA_REQUEST_DELAY = 2.0
+
+_RATE_LIMITED = "Rate limited: solve captcha at 1001tracklists.com in your browser"
 
 
 class TracklistError(Exception):
@@ -712,14 +715,22 @@ class TracklistSession:
     """Manages authenticated session with 1001tracklists.com."""
 
     def __init__(
-        self, cookie_cache_path: Path | None = None, source_cache=None, dj_cache=None
+        self,
+        cookie_cache_path: Path | None = None,
+        source_cache=None,
+        dj_cache=None,
+        page_cache: PageCache | None = None,
     ):
         self._cookie_path = (
             cookie_cache_path if cookie_cache_path is not None else paths.cookies_file()
         )
         self._source_cache = source_cache
         self._dj_cache = dj_cache
+        self._page_cache = page_cache
         self._last_request_time: float = 0
+        # Set once the site keeps refusing. It then wants a captcha, so asking again
+        # cannot help and would only keep the block alive.
+        self.rate_limited = False
         self._session = requests.Session()
         self._session.headers.update(
             {
@@ -761,11 +772,15 @@ class TracklistSession:
             extras_str,
         )
 
+    @property
+    def last_request_time(self) -> float:
+        """When the site was last asked for something, on the monotonic clock."""
+        return self._last_request_time
+
     def throttle(self) -> None:
         """Short pause between consecutive 1001TL requests within one file.
 
-        Used inside export_tracklist around per-source and per-DJ fetches so
-        the cascade that fires after the user picks a search result does not
+        Every request goes through here, so the cascade for one file does not
         hit 1001TL as a single unbroken burst. Sleeps only the remainder of
         INTRA_REQUEST_DELAY since the last request; returns immediately if the
         previous request's network time already covered it.
@@ -786,7 +801,7 @@ class TracklistSession:
             return
 
         # Visit site first to get initial cookies (guid)
-        self._request("GET", f"{BASE_URL}/")
+        self._request("GET", f"{BASE_URL}/", signing_in=True)
 
         # Fresh login
         resp = self._request(
@@ -797,6 +812,7 @@ class TracklistSession:
                 "password": password,
                 "referer": f"{BASE_URL}/",
             },
+            signing_in=True,
         )
 
         if resp.status_code != 200:
@@ -864,6 +880,8 @@ class TracklistSession:
         tracklist_id: str | None,
         full_url: str | None = None,
         on_progress: Callable[[str], None] | None = None,
+        for_file: Path | None = None,
+        refresh: bool = False,
     ) -> TracklistExport:
         """Fetch the tracklist page and derive all tracklist data from it.
 
@@ -874,14 +892,27 @@ class TracklistSession:
         tracklist page HTML has been parsed and the linked DJ list is known,
         before any per-DJ profile fetch. The message format is
         "Fetching tracklist ({N} DJs)".
+
+        With *for_file*, a page fetched shortly before for another file is used
+        instead of asking the site again, unless *refresh* is set.
         """
         # First fetch the tracklist page to get the actual URL
         page_url = full_url or f"{BASE_URL}/tracklist/{tracklist_id}/"
-        page_resp = self._request("GET", page_url)
-        actual_url = page_resp.url  # After redirects
+        stored = None
+        if self._page_cache and for_file and tracklist_id and not refresh:
+            stored = self._page_cache.get(tracklist_id, for_file)
+        if stored:
+            actual_url, page_html = stored
+        else:
+            page_resp = self._request("GET", page_url)
+            if page_resp.status_code >= 400:
+                raise TracklistError(
+                    f"Tracklist page not available (status {page_resp.status_code})"
+                )
+            actual_url, page_html = page_resp.url, page_resp.text  # After redirects
 
         # Parse the page once; all four tracklist-page parsers share this soup.
-        page_soup = _to_soup(page_resp.text)
+        page_soup = _to_soup(page_html)
 
         # A logged-out session gets a page shell with no track rows at all
         # (1001TL only renders tracklist content to signed-in users). Every
@@ -889,7 +920,7 @@ class TracklistSession:
         # without one means the session died, so fail loudly instead of
         # skipping file after file with empty chapters.
         if (
-            "logout.html" not in page_resp.text
+            "logout.html" not in page_html
             and page_soup.select_one("div.tlpItem.tlpTog") is None
         ):
             raise AuthenticationError(
@@ -899,9 +930,8 @@ class TracklistSession:
 
         # Structural canary: flag up-front if 1001TL changed the markup
         # in ways that would silently drain data from the parsers below.
-        self._run_canary(
-            "tracklist page", canary.check_tracklist_page(page_resp.text), actual_url
-        )
+        missing = canary.check_tracklist_page(page_html)
+        self._run_canary("tracklist page", missing, actual_url)
 
         # Tracklist lines come from the page itself. The AJAX export API
         # (/ajax/export_data.php) was retired here in 2026-07 when 1001TL
@@ -909,6 +939,19 @@ class TracklistSession:
         # its timed rows exactly from the parsed rows.
         tracks = _parse_tracks(page_soup)
         lines = _synthesize_export_lines(tracks)
+
+        # Only a sound page may stand in for a second file's own request.
+        if (
+            self._page_cache
+            and for_file
+            and tracklist_id
+            and not stored
+            and tracks
+            and not missing
+            and page_html.rstrip().endswith("</html>")
+            and f"/tracklist/{tracklist_id}/" in actual_url
+        ):
+            self._page_cache.put(tracklist_id, for_file, actual_url, page_html)
         uncued_dropped = sum(
             1
             for t in tracks
@@ -922,7 +965,7 @@ class TracklistSession:
         )
 
         # Extract title from first line or page
-        title_match = re.search(r"<title>([^<]+)</title>", page_resp.text)
+        title_match = re.search(r"<title>([^<]+)</title>", page_html)
         title = title_match.group(1).strip() if title_match else ""
         # Clean up common suffixes
         title = re.sub(r"\s*\|.*$", "", title)
@@ -966,7 +1009,6 @@ class TracklistSession:
             if h1_info["sources"] and self._source_cache:
                 for sid, slug, display_name in h1_info["sources"]:
                     if not self._source_cache.get(sid):
-                        self.throttle()
                         info = self.fetch_source_info(sid, slug)
                         self._source_cache.put(sid, info)
                         logger.info(
@@ -1013,8 +1055,6 @@ class TracklistSession:
             if cached:
                 profile = cached
             else:
-                if i > 0:
-                    self.throttle()
                 profile = self._fetch_dj_profile(dj_slug)
                 if self._dj_cache:
                     display_name = dj_name_map.get(dj_slug, dj_slug)
@@ -1039,7 +1079,7 @@ class TracklistSession:
         ) and not SUB_EVENT_WEEKEND.fullmatch(location.strip()):
             location = ""
 
-        players = _parse_players(page_resp.text)
+        players = _parse_players(page_html)
 
         return TracklistExport(
             lines=lines,
@@ -1065,10 +1105,20 @@ class TracklistSession:
         data: dict | None = None,
         headers: dict | None = None,
         max_retries: int = 5,
+        signing_in: bool = False,
     ) -> requests.Response:
-        """Make HTTP request with retry logic and rate limit handling."""
+        """Make HTTP request with retry logic and rate limit handling.
+
+        A page that refuses is never returned: parsers would read it as an empty one,
+        and that would end up in caches and tags. Only while *signing_in* is a
+        challenge page accepted, since visitors without a session can get one.
+        """
+        if self.rate_limited:
+            raise RateLimitError(_RATE_LIMITED)
+        self.throttle()
         for attempt in range(max_retries):
             try:
+                self._last_request_time = time.monotonic()
                 if method.upper() == "GET":
                     resp = self._session.get(url, headers=headers, timeout=30)
                 else:
@@ -1077,7 +1127,11 @@ class TracklistSession:
                     )
 
                 # Rate limit detection
-                if resp.status_code == 429 or _is_rate_limited(resp.text):
+                if (
+                    resp.status_code in (403, 429)
+                    or _is_rate_limited(resp.text)
+                    or (not signing_in and _is_challenge(resp.text))
+                ):
                     if attempt < max_retries - 1:
                         wait = 30
                         logger.debug(
@@ -1088,12 +1142,11 @@ class TracklistSession:
                         )
                         time.sleep(wait)
                         continue
-                    raise RateLimitError(
-                        "Rate limited: solve captcha at 1001tracklists.com in your browser"
-                    )
+                    self.rate_limited = True
+                    raise RateLimitError(_RATE_LIMITED)
 
                 # Transient errors
-                if resp.status_code in (502, 503, 504):
+                if resp.status_code >= 500:
                     if attempt < max_retries - 1:
                         wait = min(2**attempt + random.uniform(0, 3), 30)
                         logger.debug(
@@ -1225,14 +1278,12 @@ class TracklistSession:
         # The address comes from a video's tags, so it can be anything.
         if not tracklist_url.startswith(f"{BASE_URL}/tracklist/"):
             return []
-        self.throttle()
         page = self._request("GET", tracklist_url, max_retries=2).text
         h1 = BeautifulSoup(page, "html.parser").find("h1")
         if h1 is None:
             return []
         found: list[tuple[str, str]] = []
         for sid, slug, name in _parse_h1_structure(h1.decode_contents())["sources"]:
-            self.throttle()
             url = f"{BASE_URL}/source/{sid}/{slug}/index.html"
             logo = event_logo_url(self._request("GET", url, max_retries=2).text)
             if logo:
@@ -1266,21 +1317,26 @@ class TracklistSession:
                 f"(slug='{dj_slug}')",
             )
             return _parse_dj_profile(resp.text)
+        except RateLimitError:
+            # The caller stores what it gets for months; empty is not the truth here.
+            raise
         except TracklistError:
             logger.debug("identify.dj.fetch_failed: slug=%s", dj_slug)
         return empty
 
     def _validate_session(self) -> bool:
-        """Check if current session is still valid."""
+        """Check if current session is still valid. Raises RateLimitError on a block."""
         try:
-            resp = self._session.get(
-                f"{BASE_URL}/my/", timeout=15, allow_redirects=True
+            resp = self._request(
+                "GET", f"{BASE_URL}/my/", max_retries=2, signing_in=True
             )
             text = resp.text.lower()
             if "login-form" in text or "please log in" in text:
                 return False
             return "logout" in text or "/my/" in resp.url
-        except (requests.RequestException, OSError) as e:
+        except RateLimitError:
+            raise
+        except TracklistError as e:
             logger.debug('session.validate_failed: error="%s"', e)
             return False
 
@@ -1765,6 +1821,11 @@ def event_logo_url(html: str) -> str:
     el = BeautifulSoup(html, "html.parser").select_one('meta[property="og:image"]')
     url = str(el.get("content") or "") if el else ""
     return "" if "/images/static/" in url else url
+
+
+def _is_challenge(text: str) -> bool:
+    """Whether this is the "Please wait, you will be forwarded" page."""
+    return "you will be forwarded" in text and bool(canary.check_challenge_page(text))
 
 
 def _is_rate_limited(text: str) -> bool:

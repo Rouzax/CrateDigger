@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- `identify` waits longer between requests to 1001Tracklists: 10 seconds between files instead of 5, and 2 seconds between the pages of one file instead of 0.5. A `delay_seconds` in your config or a `--delay` still wins. After a file that needed nothing from the site there is no wait at all.
+- `identify` asks 1001Tracklists only once for a set you have twice, such as a full and a smaller version in two folders. The page is kept for 6 hours. Running `identify` again on the same file still fetches the current page.
+
+### Fixed
+
+- `identify` stops asking 1001Tracklists once the site refuses requests and wants a captcha. Before, it waited about two minutes for every remaining file, which could take hours. Files that could not be checked are left unchanged and listed as `Not checked`.
+- A refused request for an artist's or event's page no longer counts as an empty page. Before, that could store an artist without photo and aliases for months, or leave tags out. The site's "Please wait, you will be forwarded" page is now recognized as a refusal too.
+- `enrich` asks 1001Tracklists for no more artist photos in a run once the site refuses requests.
+- `identify --preview` now waits between files too. It asks the site just as often as a normal run.
+
 ## [0.39.0] - 2026-12-30
 
 ### Added

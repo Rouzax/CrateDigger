@@ -3,6 +3,7 @@
 Logging:
     Logger: 'festival_organizer.tracklists.cli_handler'
     Key events:
+        - identify.not_checked (INFO): File left alone because the site refuses requests
         - identify.stored_url (INFO): Stored URL decision (reuse/skip/research)
         - identify.direct_input (DEBUG): Direct URL or ID supplied
         - identify.youtube_lookup (INFO): Watch-URL lookup resolved tracklist(s) by embedded video id (with hit count)
@@ -55,7 +56,6 @@ from festival_organizer.mkv_tags import (
 )
 from festival_organizer.scanner import scan_folder
 from festival_organizer.tracklists.api import (
-    AuthenticationError,
     RateLimitError,
     Track,
     TracklistError,
@@ -80,6 +80,7 @@ from festival_organizer.tracklists.overlays import (
     assemble,
     has_linked_artists,
 )
+from festival_organizer.tracklists.page_cache import PageCache
 from festival_organizer.tracklists.players import (
     partition_lines_by_player,
     select_player,
@@ -228,6 +229,15 @@ def _print_tagged_metadata_from_stored(
         console.print(f"{' ' * indent}[dim]Tagged: {escape(', '.join(parts))}[/dim]")
 
 
+def _print_blocked(console: Console) -> None:
+    console.print(
+        "[yellow]1001Tracklists is refusing requests and wants a captcha.[/yellow] "
+        "Files that need a page from the site are not checked in this run and stay "
+        "as they are. Open https://www.1001tracklists.com in your browser, solve the "
+        "captcha, and run identify again later."
+    )
+
+
 def run_identify(args, config: Config, console: Console | None = None) -> int:
     """Main entry point for the 'identify' subcommand."""
     con = console or make_console()
@@ -238,7 +248,7 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
     delay = (
         args.delay
         if hasattr(args, "delay") and args.delay is not None
-        else config.tracklists_settings.get("delay_seconds", 5)
+        else config.tracklists_settings.get("delay_seconds", 10)
     )
     preview = getattr(args, "preview", False)
     ignore_stored = getattr(args, "ignore_stored_url", False)
@@ -275,7 +285,9 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
     # Get credentials and login
     source_cache = SourceCache()
     dj_cache = config.dj_cache
-    session = TracklistSession(source_cache=source_cache, dj_cache=dj_cache)
+    session = TracklistSession(
+        source_cache=source_cache, dj_cache=dj_cache, page_cache=PageCache()
+    )
     email, password = _get_credentials(config)
     if not email or not password:
         print(
@@ -288,9 +300,12 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
 
     with StepProgress(con, enabled=not suppressed) as spinner:
         spinner.update("Signing in to 1001Tracklists...")
+        blocked = False
         try:
             session.login(email, password)
-        except AuthenticationError as e:
+        except RateLimitError:
+            blocked = True
+        except TracklistError as e:
             spinner.stop()
             print(f"Login failed: {e}", file=sys.stderr)
             return 1
@@ -303,6 +318,8 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
         }
         spinner.stop()
         con.print(header_panel("CrateDigger: Identify", rows))
+        if blocked:
+            _print_blocked(con)
         spinner.start()
 
         # Pre-compute search expansion and name sets (constant across all files)
@@ -318,6 +335,7 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
         }
         tagged_festivals: dict[str, int] = {}
         unmatched_files: list[str] = []
+        not_checked: list[str] = []
         updated_paths: list[Path] = []
         tagged_count = 0
         info_enabled = logger.isEnabledFor(logging.INFO)
@@ -331,7 +349,14 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
         prev_file_start: float | None = None
         for i, filepath in enumerate(files):
             _file_var.set(filepath.name)
-            if prev_file_start is not None and not preview:
+            if session.rate_limited and not auto_select:
+                # Asking which tracklist to use is pointless when none can be fetched.
+                not_checked.extend(f.name for f in files[i:])
+                break
+            if (
+                prev_file_start is not None
+                and session.last_request_time >= prev_file_start
+            ):
                 remaining = delay - (time.monotonic() - prev_file_start)
                 if remaining > 0:
                     spinner.update(
@@ -365,11 +390,17 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
                 con.print("\nAborted by user.")
                 aborted = True
                 break
-            except (
-                TracklistError,
-                AuthenticationError,
-                RateLimitError,
-            ) as e:
+            except RateLimitError:
+                # Later files may still have a page from an earlier run.
+                logger.info("identify.not_checked: file=%s", filepath.name)
+                not_checked.append(filepath.name)
+                if not blocked:
+                    blocked = True
+                    spinner.stop()
+                    _print_blocked(con)
+                    spinner.start()
+                continue
+            except TracklistError as e:
                 stat_key, vstatus, detail = "error", "error", f"{type(e).__name__}: {e}"
             except Exception as e:
                 logger.exception("Unexpected error processing %s", filepath.name)
@@ -413,6 +444,8 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
             spinner.stop()
 
     total_elapsed = time.perf_counter() - total_start
+    if not_checked:
+        stats["not_checked"] = len(not_checked)
 
     # Summary
     con.print()
@@ -422,6 +455,7 @@ def run_identify(args, config: Config, console: Console | None = None) -> int:
             tagged_count=tagged_count,
             festivals=tagged_festivals,
             unmatched=unmatched_files,
+            not_checked=not_checked,
             elapsed_s=total_elapsed,
         )
     )
@@ -832,9 +866,13 @@ def _fetch_and_embed(
             on_progress=lambda msg: spinner.update(
                 f"[{index}/{total}] {msg}", filename=filepath.name
             ),
+            for_file=filepath,
+            refresh=regenerate,
         )
     else:
-        export = session.export_tracklist(tracklist_id, full_url=url)
+        export = session.export_tracklist(
+            tracklist_id, full_url=url, for_file=filepath, refresh=regenerate
+        )
 
     # When the search-results date is absent (or this is a stored-URL
     # re-enrichment that never carried one), fall back to the event date

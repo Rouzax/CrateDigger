@@ -97,6 +97,7 @@ def _build_export_mock_responses(page_html: str):
     synthesized from its rows rather than pulled from the export API.
     """
     page_resp = MagicMock()
+    page_resp.status_code = 200
     page_resp.text = page_html
     page_resp.url = (
         "https://www.1001tracklists.com/tracklist/abc123/"

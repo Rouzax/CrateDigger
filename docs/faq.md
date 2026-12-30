@@ -155,9 +155,9 @@ To fix this, rename the file to include the `[youtubeid]` suffix from the correc
 
 ### CrateDigger is rate-limited by 1001Tracklists
 
-If 1001Tracklists returns a rate-limit response, CrateDigger waits 30 seconds and retries. If the retry also fails, it stops with a message asking you to solve a captcha at [1001tracklists.com](https://www.1001tracklists.com) in your browser. After solving the captcha, re-run identify.
+If 1001Tracklists returns a rate-limit response, CrateDigger waits 30 seconds and retries, for about two minutes. If the site still refuses, the files that need a page from it are left unchanged and listed as `Not checked`. Open [1001tracklists.com](https://www.1001tracklists.com) in your browser, solve the captcha, and run `identify` again later.
 
-Increase the delay between files to reduce the chance of hitting rate limits: set `tracklists.delay_seconds` in your config (default: 5 seconds).
+Increase the delay between files to reduce the chance of hitting rate limits: set `tracklists.delay_seconds` in your config (default: 10 seconds).
 
 ### "Monthly export limit (30) exceeded"
 

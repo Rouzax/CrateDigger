@@ -1813,6 +1813,20 @@ def test_album_poster_dj_artwork_fallback_from_tracklist(tmp_path):
     assert result is not None
 
 
+def test_dj_artwork_fallback_stops_after_a_block(tmp_path, monkeypatch):
+    """Each lookup signs in anew, so a block would otherwise be waited out every time."""
+    from festival_organizer.tracklists.api import RateLimitError
+
+    config = Config(DEFAULT_CONFIG)
+    monkeypatch.setattr(Config, "tracklists_credentials", ("a", "b"))
+    op = AlbumPosterOperation(config=config, library_root=tmp_path)
+    with patch("festival_organizer.tracklists.api.TracklistSession") as session:
+        session.return_value.login.side_effect = RateLimitError("refused")
+        for _ in range(3):
+            assert op._fetch_dj_artwork_from_tracklist("https://x", "A") is None
+    assert session.call_count == 1
+
+
 def test_album_poster_dj_artwork_fallback_no_credentials(tmp_path):
     """Without credentials, fallback returns None (no crash)."""
     config = Config(DEFAULT_CONFIG)  # No tracklists credentials

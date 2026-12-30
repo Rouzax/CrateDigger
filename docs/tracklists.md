@@ -166,10 +166,12 @@ Interactive selection is the default mode. `identify` prints a ranked list of re
 
 CrateDigger paces its 1001Tracklists traffic in two ways:
 
-- **Between files:** after one file finishes, CrateDigger waits so that at least `tracklists.delay_seconds` (default 5s) has passed since that file's processing began. Time already spent on the previous file counts, so if interactive selection or fetching took longer than `delay_seconds` the next file starts immediately. You can override the value per run with `--delay`.
-- **Between requests inside one file:** a short fixed 0.5-second pause between consecutive 1001Tracklists requests (the tracklist page fetch, per-source lookups, and per-DJ profile fetches triggered by one selection) so the cascade that follows an interactive pick does not hit the site as a single burst.
+- **Between files:** after one file finishes, CrateDigger waits so that at least `tracklists.delay_seconds` (default 10s) has passed since that file's processing began. Time already spent on the previous file counts, so if interactive selection or fetching took longer than `delay_seconds` the next file starts immediately. There is no wait after a file that needed nothing from the site. You can override the value per run with `--delay`.
+- **Between requests inside one file:** a fixed 2-second pause between consecutive 1001Tracklists requests (the tracklist page fetch, per-source lookups, and per-DJ profile fetches triggered by one selection) so the cascade that follows an interactive pick does not hit the site as a single burst.
 
-If 1001Tracklists returns a rate-limit response, CrateDigger waits 30 seconds and retries. After the retry limit, it stops with a message asking you to solve a captcha on the 1001Tracklists website.
+If 1001Tracklists refuses a request, CrateDigger waits 30 seconds and retries, for about two minutes. If the site still refuses, CrateDigger asks it for nothing more in that run. Files that need a page from the site are left unchanged and listed as `Not checked` in the summary. To continue, open [1001tracklists.com](https://www.1001tracklists.com) in your browser, solve the captcha, and run `identify` again later. A script that runs `identify` first can go on with its next step.
+
+The page of a tracklist is kept for 6 hours. If you have the same set twice, such as a full and a smaller version in two folders, the second copy uses that page and the site is asked only once. Running `identify` again on the same file always fetches the current page, and so does `--ignore-stored-url`.
 
 Two local caches make subsequent runs faster:
 

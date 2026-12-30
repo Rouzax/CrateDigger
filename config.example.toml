@@ -67,7 +67,7 @@ year_background_priority = ["gradient"]
 [tracklists]
 email = ""
 password = ""
-delay_seconds = 5
+delay_seconds = 10
 chapter_language = "eng"
 auto_select = false
 # Cap on per-track genres collected into the album-level tag. 0 disables the cap.

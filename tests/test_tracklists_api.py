@@ -286,6 +286,7 @@ def test_login_success():
     mock_login_resp.status_code = 200
 
     mock_validate_resp = MagicMock()
+    mock_validate_resp.status_code = 200
     mock_validate_resp.text = '<a href="/logout">Logout</a>'
     mock_validate_resp.url = "https://www.1001tracklists.com/my/"
 
@@ -536,7 +537,9 @@ def test_export_tracklist_fires_canary_on_structurally_broken_page(caplog):
         "</body></html>"
     )
     page_resp = MagicMock(
-        text=broken_html, url="https://www.1001tracklists.com/tracklist/xxx/"
+        status_code=200,
+        text=broken_html,
+        url="https://www.1001tracklists.com/tracklist/xxx/",
     )
 
     def fake_request(method, url, **kwargs):
@@ -584,7 +587,9 @@ _TRACK_ROW = (
 
 def _export_with_page(session, page_html: str):
     page_resp = MagicMock(
-        text=page_html, url="https://www.1001tracklists.com/tracklist/xxx/"
+        status_code=200,
+        text=page_html,
+        url="https://www.1001tracklists.com/tracklist/xxx/",
     )
     with patch.object(session, "_request", return_value=page_resp):
         with patch.object(
@@ -1003,6 +1008,7 @@ def _build_export_mock_responses(page_html: str):
     synthesized from its rows), so every request yields the fixture HTML.
     """
     page_resp = MagicMock()
+    page_resp.status_code = 200
     page_resp.text = page_html
     page_resp.url = "https://www.1001tracklists.com/tracklist/abc123/armin-marlon-ultra-miami-2026.html"
 

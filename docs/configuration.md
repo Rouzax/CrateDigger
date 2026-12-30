@@ -197,7 +197,7 @@ Priority chains for poster background image selection. CrateDigger tries each so
 [tracklists]
 email = ""
 password = ""
-delay_seconds = 5
+delay_seconds = 10
 chapter_language = "eng"
 auto_select = false
 genre_top_n = 5
@@ -212,7 +212,7 @@ Settings for 1001Tracklists integration. See [Tracklists integration](tracklists
 |-----|-------------|
 | `email` | 1001Tracklists account email |
 | `password` | 1001Tracklists account password |
-| `delay_seconds` | Pause between files during identify (default: `5`); override per run with `--delay` |
+| `delay_seconds` | Pause between files during identify (default: `10`); override per run with `--delay` |
 | `chapter_language` | Language code embedded in chapter names (default: `"eng"`) |
 | `auto_select` | Set to `true` to make `--auto` the default for `identify` (default: `false`) |
 | `genre_top_n` | Maximum genres written to the album-level tag; tallied by frequency, ties broken by first appearance; `0` disables the cap (default: `5`) |

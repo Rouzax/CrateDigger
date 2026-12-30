@@ -50,7 +50,7 @@ cratedigger identify <folder_or_file> [options]
 | `--auto` | | off | Auto-select the best match without prompting. Skips files where confidence is too low. |
 | `--preview` | | off | Show the matched chapter list without embedding anything. Read-only. |
 | `--regenerate` / `--fresh` | | off | Ignore stored results and re-identify the file, even if chapters are already embedded |
-| `--delay <seconds>` | | 5 | Pause between files to avoid rate-limiting |
+| `--delay <seconds>` | | 10 | Pause between files to avoid rate-limiting |
 | `--email` | | off | Force the updated-sets summary email for this run. Overrides config. |
 | `--no-email` | | off | Suppress the updated-sets summary email for this run. Overrides config. |
 | `--config <path>` | | (none) | Path to a config.toml file |
@@ -511,8 +511,10 @@ these tags later to resolve MusicBrainz IDs. See the
 
 ### Rate limiting
 
-CrateDigger waits between files (default: 5 seconds) to avoid hitting 1001Tracklists rate
-limits. Change this with `--delay <seconds>` or by setting `delay_seconds` in your config.
+CrateDigger waits between files (default: 10 seconds) to avoid hitting 1001Tracklists rate
+limits. Change this with `--delay <seconds>` or by setting `delay_seconds` in your config. If the site refuses requests anyway, the
+remaining files that need it are left unchanged and listed as `Not checked`. See
+[rate limiting and caching](../tracklists.md#rate-limiting-and-caching).
 
 ## What to do next
 

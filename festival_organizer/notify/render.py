@@ -180,7 +180,7 @@ def render(report: RunReport, thumbs: dict) -> RenderedEmail:
     stats = report.stats or {}
     if report.channel == "updated_sets":
         unchanged = stats.get("up_to_date", 0)
-        skipped = stats.get("skipped", 0) + stats.get("error", 0)
+        skipped = sum(stats.get(k, 0) for k in ("skipped", "error", "not_checked"))
         footer_inner = (
             f"{len(report.sets)} updated &middot; {unchanged} unchanged "
             f"&middot; {skipped} skipped"
