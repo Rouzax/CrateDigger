@@ -28,7 +28,7 @@ from festival_organizer.fanart import (
     spotify_urls_by_name,
 )
 from festival_organizer.metadata import extract_metadata
-from festival_organizer.models import MediaFile
+from festival_organizer.models import PLACE_KINDS, MediaFile
 from festival_organizer.paths import same_library_path
 from festival_organizer.place_art import find_curated_logo, place_brand_color
 from festival_organizer.spotify import SpotifyUnavailable
@@ -969,6 +969,15 @@ class AlbumPosterOperation(Operation):
     ) -> Path | None:
         """Try a single background source. Returns path or None."""
         if source == "curated_logo":
+            # An artist may have a festival's name; then only the user's own file counts.
+            if media_file.place_kind not in PLACE_KINDS:
+                return find_curated_logo(
+                    self.config,
+                    self.library_root,
+                    media_file.place,
+                    media_file.edition,
+                    collection=False,
+                )
             return self._find_curated_logo(media_file.place, media_file.edition)
         elif source == "deezer":
             return self._find_deezer_artwork(media_file)

@@ -83,6 +83,11 @@ overlay_fold_seconds = 20
 # title. false (default) writes the label only to the CRATEDIGGER_TRACK_LABEL tag.
 chapter_title_labels = false
 
+# Festival and venue logos and colors from https://github.com/Rouzax/CrateDigger-logos,
+# for places you have none for yourself. Set enabled = false to never ask GitHub.
+[logo_pack]
+enabled = true
+
 # Deezer artist photos, found through the artist's MusicBrainz entry. No account
 # or key needed. Set enabled = false to never ask Deezer.
 [deezer]

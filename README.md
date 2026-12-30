@@ -165,7 +165,7 @@ No telemetry: the check is a read-only request to the GitHub Releases API. See t
 
 ## Disclaimer
 
-Artwork displayed in this project is sourced from fanart.tv and 1001Tracklists. All artwork, logos, and trademarks belong to their respective owners. CrateDigger is not affiliated with any festival, artist, or platform shown.
+Artwork displayed in this project is sourced from fanart.tv, 1001Tracklists and the festivals and venues themselves. All artwork, logos, and trademarks belong to their respective owners. CrateDigger is not affiliated with any festival, artist, or platform shown.
 
 ## Support
 

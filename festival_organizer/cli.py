@@ -28,6 +28,7 @@ from festival_organizer.console import escape, make_console, print_error
 from festival_organizer.library import init_library, resolve_library_root
 from festival_organizer.log import setup_logging
 from festival_organizer.metadata import configure_tools
+from festival_organizer.models import PLACE_KINDS
 from festival_organizer.operations import (
     AlbumArtistMbidsOperation,
     AlbumPosterOperation,
@@ -1695,10 +1696,6 @@ def _run_kodi_sync(
             console.print(f"[yellow]Kodi sync failed: {e}[/yellow]")
 
 
-# Sets routed by a place; the others use artist artwork and have no logo.
-PLACE_KINDS = ("festival", "venue", "location")
-
-
 def _collect_place_displays(
     analyzed: list[tuple[Path, MediaFile]], config: Config
 ) -> dict[str, tuple[str, str]]:
@@ -1823,10 +1820,13 @@ def _run_audit_logos(
     # Report
     have_logo: list[tuple[str, Path]] = []
     inherited_logo: list[tuple[str, Path]] = []
+    pack_logo: list[str] = []
     missing_logo: list[str] = []
     for place in sorted(places_found):
         logo = find_curated_logo(config, library_root, *places_found[place])
-        if logo and logo.parent.name == place:
+        if logo and config.logo_pack and logo.parent == config.logo_pack.folder:
+            pack_logo.append(place)
+        elif logo and logo.parent.name == place:
             have_logo.append((place, logo))
         elif logo:
             inherited_logo.append((place, logo))
@@ -1849,6 +1849,12 @@ def _run_audit_logos(
         )
         for place, path in inherited_logo:
             console.print(f"  {escape(place)}: [dim]{escape(str(path))}[/dim]")
+        console.print()
+
+    if pack_logo:
+        console.print(f"[green]From the logo collection ({len(pack_logo)}):[/green]")
+        for place in pack_logo:
+            console.print(f"  {escape(place)}")
         console.print()
 
     if missing_logo:

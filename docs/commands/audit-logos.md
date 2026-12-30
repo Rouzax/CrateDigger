@@ -4,7 +4,7 @@ Check which places in your library have curated logo files for poster generation
 
 ## What this is for
 
-When `enrich` generates a `folder.jpg` poster for a place folder, it uses a curated logo if one is available. Without a logo, the poster falls back to a color gradient. `audit-logos` shows you exactly which places in your library have logos and which do not, and tells you where to place a logo file for any that are missing.
+When `enrich` generates a `folder.jpg` poster for a place folder, it uses a curated logo if one is available. Without a logo of yours, it uses the one from the [logo collection](../configuration.md#logo-collection), and without that a color gradient. `audit-logos` shows you exactly which places in your library have logos and which do not, and tells you where to place a logo file for any that are missing.
 
 A "place" here is any event location CrateDigger routes a set by: a festival (Tomorrowland), a standalone venue (Red Rocks), or a free-text location from the tracklist page. Artist-routed sets are not listed; their posters use artist artwork, not place logos.
 
@@ -36,6 +36,8 @@ cratedigger audit-logos <library> [options]
 **Places with logos:** the place name and the path to the logo file being used.
 
 **Places using the parent's logo:** festival editions without a logo of their own, such as Dreamstate Australia, that use the logo of the main festival. Posters already show that logo, so you only need to add one if you want a different logo for the edition.
+
+**Places with a logo from the collection:** places without a logo of yours, for which CrateDigger uses the one from its [public collection](../configuration.md#logo-collection). Add your own only if you want a different one.
 
 **Places missing logos:** the place name and two suggested paths where you can place a logo file (library-local or user-level).
 

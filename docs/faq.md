@@ -293,7 +293,7 @@ See [Configuration: artist MBID override file](configuration.md#artist-mbid-over
 
 ### Place folder posters show a plain gradient instead of a logo
 
-Add a curated logo for the place and regenerate:
+The place has no logo of yours, and the [logo collection](configuration.md#logo-collection) has none either, is turned off, or could not be reached. You can [suggest a logo](https://github.com/Rouzax/CrateDigger-logos/issues/new?template=suggest-logo.yml) for the collection, or add one yourself and regenerate:
 
 1. Find out which places are missing logos: `cratedigger audit-logos ~/Music/Library/`
 2. Place a logo file at the path the command suggests (for example, `~/CrateDigger/places/Tomorrowland/logo.png` on Linux or macOS, `Documents\CrateDigger\places\Tomorrowland\logo.png` on Windows)

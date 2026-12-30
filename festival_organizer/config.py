@@ -23,9 +23,13 @@ from copy import deepcopy
 from fnmatch import fnmatch
 from functools import cached_property
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from festival_organizer import paths
 from festival_organizer.normalization import strip_diacritics
+
+if TYPE_CHECKING:
+    from festival_organizer.logo_pack import LogoPack
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +128,7 @@ DEFAULT_CONFIG = {
     "deezer": {"enabled": True},
     # Off: it reads public pages by program, which is the user's own decision.
     "spotify": {"enabled": False},
+    "logo_pack": {"enabled": True},
     "fanart": {
         "project_api_key": "9fb9273dbec3739bd0fdb49f10d6a129",
         "personal_api_key": "",
@@ -522,6 +527,16 @@ class Config:
         if artist:
             return (artist, "artist")
         return ("", "")
+
+    @cached_property
+    def logo_pack(self) -> "LogoPack | None":
+        """The public logo collection, shared so it is asked once per run."""
+        section = self._data.get("logo_pack", {})
+        if not isinstance(section, dict) or section.get("enabled", True) is not True:
+            return None
+        from festival_organizer.logo_pack import LogoPack
+
+        return LogoPack()
 
     @cached_property
     def dj_cache(self):

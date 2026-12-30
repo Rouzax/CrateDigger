@@ -184,7 +184,7 @@ Priority chains for poster background image selection. CrateDigger tries each so
 | `spotify` | The photo on the artist's Spotify page; skipped unless you turn it on (see [Spotify](#spotify)) |
 | `dj_artwork` | DJ photo from 1001Tracklists (embedded during identify) |
 | `fanart_tv` | Artist artwork from fanart.tv |
-| `curated_logo` | Hand-placed place logo (see [audit-logos](commands/audit-logos.md)) |
+| `curated_logo` | Your own logo for the place (see [audit-logos](commands/audit-logos.md)), or else one from the [logo collection](#logo-collection) |
 | `gradient` | Color gradient generated from metadata (always available) |
 
 `place_background_priority` controls background selection for festival sets routed by a named place (festival, club, or venue). When the set has no linked place, the `artist_background_priority` chain is used instead, so the poster comes out as a proper artist poster rather than a plain gradient.
@@ -240,6 +240,29 @@ Get a personal API key at [fanart.tv](https://fanart.tv/get-an-api-key/).
 | `enabled` | Set to `false` to disable fanart.tv lookups entirely (default: `true`) |
 
 Environment variable overrides: `FANART_PERSONAL_API_KEY`, `FANART_PROJECT_API_KEY` (for the built-in project key).
+
+### Logo collection
+
+```toml
+[logo_pack]
+enabled = true
+```
+
+Festivals and venues without a logo of yours get one from the public [CrateDigger-logos](https://github.com/Rouzax/CrateDigger-logos) collection, when it has one. No account or setup is needed.
+
+**Your own files come first.** A logo in your library or data folder is always used instead, also when the collection has a more specific one. The same goes for colors in your `places.json`.
+
+**How a place is found.** By its exact name or a listed other name, ignoring capitals and accents. CrateDigger never guesses. The collection does not rename anything: your folders, files and tags keep the names they have.
+
+**What it requests.** While making posters, and when you run `audit-logos`, CrateDigger downloads the list of logos from GitHub at most once a week, and then only the logos of places in your library. As with any download, GitHub sees your IP address and which files you ask for.
+
+**What it creates.** The files are not kept in your library, but in `~/.local/state/CrateDigger/logo-pack` (Linux), `~/Library/Application Support/CrateDigger/logo-pack` (macOS) or `$env:LOCALAPPDATA\CrateDigger\logo-pack` (Windows). A place that gains a logo gets its folder poster redrawn on the next `enrich`. Videos are not changed.
+
+**When GitHub cannot be reached,** CrateDigger warns once, uses the logos it already has, and tries again on the next run. A logo that was withdrawn from the collection is deleted here too when the list is refreshed.
+
+| Key | Description |
+|-----|-------------|
+| `enabled` | Set to `false` to never contact GitHub for logos; logos from the collection are then no longer used (default: `true`) |
 
 ### Deezer
 

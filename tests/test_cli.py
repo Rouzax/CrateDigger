@@ -1188,6 +1188,24 @@ def test_audit_logos_tells_own_inherited_and_missing_apart(
     assert out.count("Unmatched folder") == 1
 
 
+def test_audit_logos_names_logos_from_the_collection(tmp_path, monkeypatch, capsys):
+    from festival_organizer import cli, logo_pack
+    from tests.conftest import make_mediafile
+
+    (tmp_path / ".cratedigger").mkdir()
+    (tmp_path / "a.mkv").touch()
+    config = Config(TEST_CONFIG)
+    assert config.logo_pack
+    stored = config.logo_pack.folder / "pinkpop-0123456789ab.png"
+    monkeypatch.setattr(logo_pack.LogoPack, "logo", lambda *_a: stored)
+    mf = make_mediafile(source_path=Path("a.mkv"), festival="Pinkpop")
+    monkeypatch.setattr(cli, "_analyse_parallel", lambda *_a, **_k: [(Path("a"), mf)])
+    assert cli._run_audit_logos(tmp_path, config, cli.make_console()) == 0
+    out = capsys.readouterr().out
+    assert "From the logo collection (1):" in out and "Pinkpop" in out
+    assert "Missing" not in out
+
+
 def test_stdio_encoding_safe_survives_cp1252_pipe(monkeypatch):
     """_make_stdio_encoding_safe degrades unencodable glyphs to '?' instead of
     letting a cp1252 pipe raise UnicodeEncodeError (unattended Windows runs

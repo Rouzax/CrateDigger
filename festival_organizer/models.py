@@ -3,6 +3,9 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# Sets routed by a place; the others use artist artwork and have no logo.
+PLACE_KINDS = ("festival", "venue", "location")
+
 
 @dataclass
 class MediaFile:

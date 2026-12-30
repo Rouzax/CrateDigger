@@ -827,8 +827,9 @@ def _darken_brand_color(color: tuple[int, int, int]) -> tuple[int, int, int]:
     """Darken a brand color to a moody gradient base (V ~0.5)."""
     r, g, b = [c / 255 for c in color]
     h, s, v = rgb_to_hsv(r, g, b)
-    s = max(0.4, min(0.7, s))
-    v = 0.5
+    # Gray has hue 0, which is red: adding saturation would turn it brown.
+    s = max(0.4, min(0.7, s)) if s > 0.05 else 0
+    v = 0.5 if s else 0.35
     r2, g2, b2 = hsv_to_rgb(h, s, v)
     return (int(r2 * 255), int(g2 * 255), int(b2 * 255))
 

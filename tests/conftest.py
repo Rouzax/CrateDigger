@@ -79,6 +79,12 @@ def _isolated_user_dirs(monkeypatch, tmp_path_factory):
     data = home / "data"
     data.mkdir()
     monkeypatch.setenv("CRATEDIGGER_DATA_DIR", str(data))
+    # Windows and macOS ignore the XDG variables, and the logo collection deletes files.
+    monkeypatch.setattr(
+        _paths_module.platformdirs,
+        "user_state_dir",
+        lambda *_a, **_k: str(home / "state"),
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -93,6 +99,16 @@ def _no_deezer_lookups(monkeypatch):
             f"festival_organizer.{module}.fetch_deezer_artwork",
             lambda *args, **kwargs: None,
         )
+
+
+@pytest.fixture(autouse=True)
+def _no_logo_pack_downloads(monkeypatch):
+    """The logo collection is on by default; tests of it patch _fetch themselves."""
+
+    def offline(path: str, _limit: int) -> bytes:
+        raise ValueError(f"no downloads in tests: {path}")
+
+    monkeypatch.setattr("festival_organizer.logo_pack._fetch", offline)
 
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent

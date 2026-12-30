@@ -105,7 +105,7 @@ The background image used for each poster depends on the folder type:
 | Folder type | Background sources tried in order |
 |-------------|----------------------------------|
 | Artist folder | The artist's Deezer photo, then their Spotify photo if you [turned that on](../configuration.md#spotify), then DJ artwork from 1001Tracklists, then fanart.tv, then gradient (order set by [`artist_background_priority`](../configuration.md#poster-settings)) |
-| Festival folder | Curated festival logo, then gradient |
+| Festival folder | Your own festival logo, then the one from the [logo collection](../configuration.md#logo-collection), then gradient |
 | Year folder | Gradient + colorful year badge |
 
 If no background image is available, a color gradient is generated from the available
@@ -367,7 +367,8 @@ other tracklist fields are picked up from the newly embedded tags.
 
 ## Optional: curated festival logos
 
-Festival folder posters use a curated logo if one is available, and fall back to a color
+Festival folder posters use your own logo if there is one, then the logo from CrateDigger's
+[public collection](../configuration.md#logo-collection), and otherwise a color
 gradient if not. Adding a logo for a festival upgrades its folder poster from a plain
 gradient to a logo-based design. You can add logos at any time and then re-run to rebuild:
 

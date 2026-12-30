@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Festivals and venues without a logo of yours get one from the new public [CrateDigger-logos](https://github.com/Rouzax/CrateDigger-logos) collection, and a color when your `places.json` has none. Your own files always come first, and nothing is renamed. During `enrich` and `audit-logos`, CrateDigger asks GitHub for the list at most once a week and downloads only the logos of places in your library. Folder posters of places that gain a logo are redrawn once. To turn it off, set `enabled = false` in the `[logo_pack]` section.
+- `audit-logos` lists the places that use a logo from the collection.
+
+### Fixed
+
+- A gray brand color gives a gray poster background instead of a brown one.
+
 ## [0.39.1] - 2026-12-30
 
 ### Changed
