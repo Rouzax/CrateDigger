@@ -3,7 +3,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/license-GPL--3.0-green" alt="GPL-3.0">
-  <img src="https://img.shields.io/badge/version-v0.38.1-orange" alt="v0.38.1">
+  <img src="https://img.shields.io/badge/version-v0.39.0-orange" alt="v0.39.0">
   <a href="https://ko-fi.com/O0W221GBUG"><img src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
 </p>
 
@@ -131,7 +131,7 @@ cratedigger enrich /path/to/library
 | [`cratedigger identify`](https://rouzax.github.io/CrateDigger/docs/commands/identify/) | Match recordings against 1001Tracklists and embed chapter markers |
 | [`cratedigger organize`](https://rouzax.github.io/CrateDigger/docs/commands/organize/) | Move or copy files into your library with smart layouts |
 | [`cratedigger enrich`](https://rouzax.github.io/CrateDigger/docs/commands/enrich/) | Generate artwork, posters, NFO files, and embed tags |
-| [`cratedigger audit-logos`](https://rouzax.github.io/CrateDigger/docs/commands/audit-logos/) | Check festival logo coverage in your library |
+| [`cratedigger audit-logos`](https://rouzax.github.io/CrateDigger/docs/commands/audit-logos/) | Check festival logo coverage in your library, and look for missing logos |
 
 ## Configuration
 
