@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.40.1] - 2026-12-30
+
+### Security
+
+- CrateDigger now needs Pillow 13.0.0 or later. Earlier versions have known faults in opening and saving images, some of them critical, and CrateDigger opens images it downloads. Upgrading CrateDigger installs the new version.
+
 ## [0.40.0] - 2026-12-30
 
 ### Added
