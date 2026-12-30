@@ -856,6 +856,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#logo-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Logo collection
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#deezer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1447,6 +1458,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#logo-collection" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Logo collection
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#deezer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1859,7 +1881,7 @@
 </tr>
 <tr>
 <td><code>curated_logo</code></td>
-<td>Hand-placed place logo (see <a href="../commands/audit-logos/">audit-logos</a>)</td>
+<td>Your own logo for the place (see <a href="../commands/audit-logos/">audit-logos</a>), or else one from the <a href="#logo-collection">logo collection</a></td>
 </tr>
 <tr>
 <td><code>gradient</code></td>
@@ -1955,9 +1977,33 @@
 </tbody>
 </table>
 <p>Environment variable overrides: <code>FANART_PERSONAL_API_KEY</code>, <code>FANART_PROJECT_API_KEY</code> (for the built-in project key).</p>
-<h3 id="deezer">Deezer<a class="headerlink" href="#deezer" title="Permanent link">&para;</a></h3>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="k">[deezer]</span>
+<h3 id="logo-collection">Logo collection<a class="headerlink" href="#logo-collection" title="Permanent link">&para;</a></h3>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="k">[logo_pack]</span>
 </span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span></code></pre></div>
+<p>Festivals and venues without a logo of yours get one from the public <a href="https://github.com/Rouzax/CrateDigger-logos">CrateDigger-logos</a> collection, when it has one. No account or setup is needed.</p>
+<p><strong>Your own files come first.</strong> A logo in your library or data folder is always used instead, also when the collection has a more specific one. The same goes for colors in your <code>places.json</code>.</p>
+<p><strong>How a place is found.</strong> By its exact name or a listed other name, ignoring capitals and accents. CrateDigger never guesses. The collection does not rename anything: your folders, files and tags keep the names they have.</p>
+<p><strong>What it requests.</strong> While making posters, and when you run <code>audit-logos</code>, CrateDigger downloads the list of logos from GitHub at most once a week, and then only the logos of places in your library. As with any download, GitHub sees your IP address and which files you ask for.</p>
+<p><strong>What it creates.</strong> The files are not kept in your library, but in <code>~/.local/state/CrateDigger/logo-pack</code> (Linux), <code>~/Library/Application Support/CrateDigger/logo-pack</code> (macOS) or <code>$env:LOCALAPPDATA\CrateDigger\logo-pack</code> (Windows). A place that gains a logo gets its folder poster redrawn on the next <code>enrich</code>. Videos are not changed.</p>
+<p><strong>When GitHub cannot be reached,</strong> CrateDigger warns once, uses the logos it already has, and tries again on the next run. A logo that was withdrawn from the collection is deleted here too when the list is refreshed.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td>Set to <code>false</code> to never contact GitHub for logos; logos from the collection are then no longer used (default: <code>true</code>)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="deezer">Deezer<a class="headerlink" href="#deezer" title="Permanent link">&para;</a></h3>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="k">[deezer]</span>
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 </span></code></pre></div>
 <p>Artist posters use the artist's Deezer photo when there is one, ahead of the 1001Tracklists DJ photo. Deezer photos are usually larger and kept more up to date. No account or key is needed.</p>
 <p><strong>How the artist is found.</strong> Only through the Deezer link on the artist's MusicBrainz entry, never by searching Deezer for the name: Deezer has many artists of the same name, and a name search would put the wrong person on the poster. An artist with no MusicBrainz ID, or whose MusicBrainz entry has no Deezer link, simply gets the next source in <code>artist_background_priority</code>.</p>
@@ -1979,8 +2025,8 @@
 </table>
 <p>To leave Deezer out of posters but keep it enabled, remove <code>"deezer"</code> from <code>artist_background_priority</code>. To correct or block the photo for one artist, see <a href="#deezer-override-file">Deezer override file</a>.</p>
 <h3 id="spotify">Spotify<a class="headerlink" href="#spotify" title="Permanent link">&para;</a></h3>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="k">[spotify]</span>
-</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="k">[spotify]</span>
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
 </span></code></pre></div>
 <p>When you turn this on, artists without a Deezer photo get the photo from their public Spotify page, ahead of the 1001Tracklists DJ photo. It is optional and off by default; without it, the other sources work as before.</p>
 <div class="admonition warning">
@@ -2007,13 +2053,13 @@
 <p>If your <code>config.toml</code> has its own <code>artist_background_priority</code>, add <code>"spotify"</code> to that list as well. To replace Deezer completely, also set <code>enabled = false</code> under <code>[deezer]</code>; otherwise artists keep the Deezer photo that is already saved.</p>
 <p>To correct or block the photo for one artist, see <a href="#spotify-override-file">Spotify override file</a>.</p>
 <h3 id="kodi">Kodi<a class="headerlink" href="#kodi" title="Permanent link">&para;</a></h3>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="k">[kodi]</span>
-</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
-</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="n">host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"localhost"</span>
-</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8080</span>
-</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="n">username</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"kodi"</span>
-</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="n">password</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">""</span>
-</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="n">addon_files</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="k">[kodi]</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="n">host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"localhost"</span>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="n">port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8080</span>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="n">username</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"kodi"</span>
+</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="n">password</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">""</span>
+</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="n">addon_files</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
 </span></code></pre></div>
 <p>Connection settings for refreshing the Kodi library automatically after <code>enrich</code> or <code>organize</code>, and the switch for the CrateDigger add-on's files. See <a href="../kodi-integration/">Kodi integration</a> for setup instructions.</p>
 <table>
@@ -2085,26 +2131,26 @@
 <h4 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h4>
 <p>You need an SMTP server that accepts authenticated submissions. A local relay, a self-hosted mail server, or any provider that supports STARTTLS or SSL on port 587/465 works. Gmail, Fastmail, and similar providers work if you generate an app password.</p>
 <h4 id="configuration_1">Configuration<a class="headerlink" href="#configuration_1" title="Permanent link">&para;</a></h4>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="k">[email]</span>
-</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="n">smtp_host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"mail.example.lan"</span>
-</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="n">smtp_port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">587</span>
-</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="n">smtp_security</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"starttls"</span><span class="w">   </span><span class="c1"># starttls | ssl | none</span>
-</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a><span class="n">smtp_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"cratedigger"</span>
-</span><span id="__span-20-6"><a id="__codelineno-20-6" name="__codelineno-20-6" href="#__codelineno-20-6"></a><span class="n">smtp_password</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">""</span><span class="w">           </span><span class="c1"># leave blank; use CRATEDIGGER_SMTP_PASSWORD instead</span>
-</span><span id="__span-20-7"><a id="__codelineno-20-7" name="__codelineno-20-7" href="#__codelineno-20-7"></a><span class="n">from_address</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"cratedigger@example.lan"</span>
-</span><span id="__span-20-8"><a id="__codelineno-20-8" name="__codelineno-20-8" href="#__codelineno-20-8"></a><span class="n">thumbnail_width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">140</span>
-</span><span id="__span-20-9"><a id="__codelineno-20-9" name="__codelineno-20-9" href="#__codelineno-20-9"></a>
-</span><span id="__span-20-10"><a id="__codelineno-20-10" name="__codelineno-20-10" href="#__codelineno-20-10"></a><span class="k">[email.new_sets]</span>
-</span><span id="__span-20-11"><a id="__codelineno-20-11" name="__codelineno-20-11" href="#__codelineno-20-11"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-20-12"><a id="__codelineno-20-12" name="__codelineno-20-12" href="#__codelineno-20-12"></a><span class="n">to</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"you@example.com"</span><span class="p">,</span><span class="w"> </span><span class="s2">"other@example.com"</span><span class="p">]</span>
-</span><span id="__span-20-13"><a id="__codelineno-20-13" name="__codelineno-20-13" href="#__codelineno-20-13"></a>
-</span><span id="__span-20-14"><a id="__codelineno-20-14" name="__codelineno-20-14" href="#__codelineno-20-14"></a><span class="k">[email.updated_sets]</span>
-</span><span id="__span-20-15"><a id="__codelineno-20-15" name="__codelineno-20-15" href="#__codelineno-20-15"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-20-16"><a id="__codelineno-20-16" name="__codelineno-20-16" href="#__codelineno-20-16"></a><span class="n">to</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"you@example.com"</span><span class="p">]</span>
-</span><span id="__span-20-17"><a id="__codelineno-20-17" name="__codelineno-20-17" href="#__codelineno-20-17"></a>
-</span><span id="__span-20-18"><a id="__codelineno-20-18" name="__codelineno-20-18" href="#__codelineno-20-18"></a><span class="k">[email.update_reminder]</span>
-</span><span id="__span-20-19"><a id="__codelineno-20-19" name="__codelineno-20-19" href="#__codelineno-20-19"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-20-20"><a id="__codelineno-20-20" name="__codelineno-20-20" href="#__codelineno-20-20"></a><span class="n">to</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"you@example.com"</span><span class="p">]</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="k">[email]</span>
+</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="n">smtp_host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"mail.example.lan"</span>
+</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="n">smtp_port</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">587</span>
+</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="n">smtp_security</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"starttls"</span><span class="w">   </span><span class="c1"># starttls | ssl | none</span>
+</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="n">smtp_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"cratedigger"</span>
+</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="n">smtp_password</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">""</span><span class="w">           </span><span class="c1"># leave blank; use CRATEDIGGER_SMTP_PASSWORD instead</span>
+</span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a><span class="n">from_address</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"cratedigger@example.lan"</span>
+</span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="n">thumbnail_width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">140</span>
+</span><span id="__span-21-9"><a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a>
+</span><span id="__span-21-10"><a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="k">[email.new_sets]</span>
+</span><span id="__span-21-11"><a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-21-12"><a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a><span class="n">to</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"you@example.com"</span><span class="p">,</span><span class="w"> </span><span class="s2">"other@example.com"</span><span class="p">]</span>
+</span><span id="__span-21-13"><a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a>
+</span><span id="__span-21-14"><a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a><span class="k">[email.updated_sets]</span>
+</span><span id="__span-21-15"><a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-21-16"><a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a><span class="n">to</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"you@example.com"</span><span class="p">]</span>
+</span><span id="__span-21-17"><a id="__codelineno-21-17" name="__codelineno-21-17" href="#__codelineno-21-17"></a>
+</span><span id="__span-21-18"><a id="__codelineno-21-18" name="__codelineno-21-18" href="#__codelineno-21-18"></a><span class="k">[email.update_reminder]</span>
+</span><span id="__span-21-19"><a id="__codelineno-21-19" name="__codelineno-21-19" href="#__codelineno-21-19"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-21-20"><a id="__codelineno-21-20" name="__codelineno-21-20" href="#__codelineno-21-20"></a><span class="n">to</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"you@example.com"</span><span class="p">]</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -2176,18 +2222,18 @@
 <div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Linux / macOS</label><label for="__tabbed_4_2">Windows (PowerShell)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CRATEDIGGER_SMTP_PASSWORD</span><span class="o">=</span>your-app-password
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CRATEDIGGER_SMTP_PASSWORD</span><span class="o">=</span>your-app-password
 </span></code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="language-powershell highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="nv">$env:CRATEDIGGER_SMTP_PASSWORD</span> <span class="p">=</span> <span class="s2">"your-app-password"</span>
+<div class="language-powershell highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="nv">$env:CRATEDIGGER_SMTP_PASSWORD</span> <span class="p">=</span> <span class="s2">"your-app-password"</span>
 </span></code></pre></div>
 </div>
 </div>
 </div>
 <h4 id="verifying-delivery">Verifying delivery<a class="headerlink" href="#verifying-delivery" title="Permanent link">&para;</a></h4>
 <p>Run <code>cratedigger --email-test</code> to send a sample email and confirm your SMTP settings and rendering work. It takes no path, does not touch your library, and reports whether the message was sent or why it failed (for example, no recipients configured, or a connection error). It sends to the <code>[email.new_sets]</code> recipient list and works even while that channel is disabled, so you can test before turning it on.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>cratedigger<span class="w"> </span>--email-test
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>cratedigger<span class="w"> </span>--email-test
 </span></code></pre></div>
 <p>You can also force or suppress an email for a single run without changing your config:</p>
 <ul>
@@ -2198,26 +2244,26 @@
 <h4 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h4>
 <p><a class="glightbox" data-type="image" href="../assets/example-email.png"><img alt="Example CrateDigger run-summary email" src="../assets/example-email.png" /></a></p>
 <h3 id="nfo-settings"><abbr title="Sidecar metadata file written next to each video, read by Kodi, Jellyfin and Plex">NFO</abbr> settings<a class="headerlink" href="#nfo-settings" title="Permanent link">&para;</a></h3>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="k">[nfo_settings]</span>
-</span><span id="__span-24-2"><a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="n">genre_festival</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Electronic"</span>
-</span><span id="__span-24-3"><a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="n">genre_concert</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Live"</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="k">[nfo_settings]</span>
+</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="n">genre_festival</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Electronic"</span>
+</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="n">genre_concert</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Live"</span>
 </span></code></pre></div>
 <p>Genre written into <abbr title="Sidecar metadata file written next to each video, read by Kodi, Jellyfin and Plex">NFO</abbr> files when no genre is available from 1001Tracklists metadata. <code>genre_festival</code> applies to festival sets; <code>genre_concert</code> applies to concert recordings.</p>
 <h3 id="tool-paths">Tool paths<a class="headerlink" href="#tool-paths" title="Permanent link">&para;</a></h3>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="c1"># [tool_paths]</span>
-</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="c1"># ffprobe = "C:/Program Files/ffmpeg/bin/ffprobe.exe"</span>
-</span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="c1"># mkvextract = ""</span>
-</span><span id="__span-25-4"><a id="__codelineno-25-4" name="__codelineno-25-4" href="#__codelineno-25-4"></a><span class="c1"># mkvpropedit = ""</span>
-</span><span id="__span-25-5"><a id="__codelineno-25-5" name="__codelineno-25-5" href="#__codelineno-25-5"></a><span class="c1"># mkvmerge = ""</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="c1"># [tool_paths]</span>
+</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="c1"># ffprobe = "C:/Program Files/ffmpeg/bin/ffprobe.exe"</span>
+</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="c1"># mkvextract = ""</span>
+</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="c1"># mkvpropedit = ""</span>
+</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="c1"># mkvmerge = ""</span>
 </span></code></pre></div>
 <p>Explicit paths to external tools. Set these only if the tools are installed somewhere not on your system PATH. Omit a key (or leave an empty string) to let CrateDigger find them automatically via PATH.</p>
 <h3 id="cache-ttl">Cache <abbr title="Time to live, how long a cached entry stays valid before it is fetched again">TTL</abbr><a class="headerlink" href="#cache-ttl" title="Permanent link">&para;</a></h3>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="k">[cache_ttl]</span>
-</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="n">mbid_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span>
-</span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="n">dj_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span>
-</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="n">source_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">365</span>
-</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="n">images_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span>
-</span><span id="__span-26-6"><a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="n">deezer_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="k">[cache_ttl]</span>
+</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="n">mbid_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span>
+</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="n">dj_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span>
+</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="n">source_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">365</span>
+</span><span id="__span-27-5"><a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="n">images_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span>
+</span><span id="__span-27-6"><a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a><span class="n">deezer_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span>
 </span></code></pre></div>
 <p>Base lifetimes for CrateDigger's caches, in days. When a cache entry expires, CrateDigger refreshes it on the next lookup.</p>
 <table>
@@ -2288,18 +2334,18 @@
 <h3 id="artist-aliases">artists.json<a class="headerlink" href="#artist-aliases" title="Permanent link">&para;</a></h3>
 <p>Controls artist name aliases and <abbr title="Back to back, a set performed by two or more DJs together">B2B</abbr> group definitions.</p>
 <p>Place it in the folder above (<code>~/CrateDigger/artists.json</code> on Linux or macOS, <code>Documents\CrateDigger\artists.json</code> on Windows). Example:</p>
-<div class="language-json highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="p">{</span>
-</span><span id="__span-27-2"><a id="__codelineno-27-2" name="__codelineno-27-2" href="#__codelineno-27-2"></a><span class="w">    </span><span class="nt">"aliases"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-27-3"><a id="__codelineno-27-3" name="__codelineno-27-3" href="#__codelineno-27-3"></a><span class="w">        </span><span class="nt">"Armin van Buuren"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Rising Star"</span><span class="p">],</span>
-</span><span id="__span-27-4"><a id="__codelineno-27-4" name="__codelineno-27-4" href="#__codelineno-27-4"></a><span class="w">        </span><span class="nt">"Martin Garrix"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"GRX"</span><span class="p">],</span>
-</span><span id="__span-27-5"><a id="__codelineno-27-5" name="__codelineno-27-5" href="#__codelineno-27-5"></a><span class="w">        </span><span class="nt">"Nicky Romero"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Monocule"</span><span class="p">]</span>
-</span><span id="__span-27-6"><a id="__codelineno-27-6" name="__codelineno-27-6" href="#__codelineno-27-6"></a><span class="w">    </span><span class="p">},</span>
-</span><span id="__span-27-7"><a id="__codelineno-27-7" name="__codelineno-27-7" href="#__codelineno-27-7"></a><span class="w">    </span><span class="nt">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
-</span><span id="__span-27-8"><a id="__codelineno-27-8" name="__codelineno-27-8" href="#__codelineno-27-8"></a><span class="w">        </span><span class="s2">"Above &amp; Beyond"</span><span class="p">,</span>
-</span><span id="__span-27-9"><a id="__codelineno-27-9" name="__codelineno-27-9" href="#__codelineno-27-9"></a><span class="w">        </span><span class="s2">"Swedish House Mafia"</span><span class="p">,</span>
-</span><span id="__span-27-10"><a id="__codelineno-27-10" name="__codelineno-27-10" href="#__codelineno-27-10"></a><span class="w">        </span><span class="s2">"W&amp;W"</span>
-</span><span id="__span-27-11"><a id="__codelineno-27-11" name="__codelineno-27-11" href="#__codelineno-27-11"></a><span class="w">    </span><span class="p">]</span>
-</span><span id="__span-27-12"><a id="__codelineno-27-12" name="__codelineno-27-12" href="#__codelineno-27-12"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="p">{</span>
+</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="w">    </span><span class="nt">"aliases"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-28-3"><a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="w">        </span><span class="nt">"Armin van Buuren"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Rising Star"</span><span class="p">],</span>
+</span><span id="__span-28-4"><a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="w">        </span><span class="nt">"Martin Garrix"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"GRX"</span><span class="p">],</span>
+</span><span id="__span-28-5"><a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a><span class="w">        </span><span class="nt">"Nicky Romero"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"Monocule"</span><span class="p">]</span>
+</span><span id="__span-28-6"><a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-28-7"><a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="w">    </span><span class="nt">"groups"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-28-8"><a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a><span class="w">        </span><span class="s2">"Above &amp; Beyond"</span><span class="p">,</span>
+</span><span id="__span-28-9"><a id="__codelineno-28-9" name="__codelineno-28-9" href="#__codelineno-28-9"></a><span class="w">        </span><span class="s2">"Swedish House Mafia"</span><span class="p">,</span>
+</span><span id="__span-28-10"><a id="__codelineno-28-10" name="__codelineno-28-10" href="#__codelineno-28-10"></a><span class="w">        </span><span class="s2">"W&amp;W"</span>
+</span><span id="__span-28-11"><a id="__codelineno-28-11" name="__codelineno-28-11" href="#__codelineno-28-11"></a><span class="w">    </span><span class="p">]</span>
+</span><span id="__span-28-12"><a id="__codelineno-28-12" name="__codelineno-28-12" href="#__codelineno-28-12"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><strong><code>aliases</code>:</strong> maps a canonical artist name to a list of aliases. When CrateDigger encounters an alias in a filename or tag, it substitutes the canonical name. Matching is case-insensitive and diacritics-insensitive.</p>
 <p><strong><code>groups</code>:</strong> a manual list of act names that should be kept as-is even when they contain <code>&amp;</code>, <code>B2B</code>, <code>vs.</code>, or <code>x</code> separators. As of v0.21.0, any act with a 1001Tracklists profile is kept whole automatically (resolved to its canonical name via the DJ cache), so you do not need a manual entry for those acts. This includes single acts whose name contains <code>&amp;</code> (for example, "Above &amp; Beyond") and named groups (for example, "Swedish House Mafia"). Manual entries are mainly useful for acts with no 1001Tracklists profile (for example, <code>"W&amp;W"</code> if it has no profile) or to correct a name the DJ cache gets wrong. When an act is neither in <code>groups</code> nor known to 1001Tracklists, CrateDigger splits on the separator and uses only the first artist as the folder name.</p>
@@ -2328,10 +2374,10 @@
 </tbody>
 </table>
 <p>It is checked first by both the <code>chapter_artist_mbids</code> and <code>album_artist_mbids</code> enrich operations, before the auto cache and any live MusicBrainz search.</p>
-<div class="language-json highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="p">{</span>
-</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="w">    </span><span class="nt">"Afrojack"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3abb6f9f-5b6a-4f1f-8a2d-1111111111aa"</span><span class="p">,</span>
-</span><span id="__span-28-3"><a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="w">    </span><span class="nt">"Oliver Heldens"</span><span class="p">:</span><span class="w"> </span><span class="s2">"6e7dde91-4c02-47ea-a2b4-2222222222bb"</span>
-</span><span id="__span-28-4"><a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="p">{</span>
+</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="w">    </span><span class="nt">"Afrojack"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3abb6f9f-5b6a-4f1f-8a2d-1111111111aa"</span><span class="p">,</span>
+</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="w">    </span><span class="nt">"Oliver Heldens"</span><span class="p">:</span><span class="w"> </span><span class="s2">"6e7dde91-4c02-47ea-a2b4-2222222222bb"</span>
+</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -2368,18 +2414,18 @@
 <p>See <a href="../commands/enrich/#chapter_artist_mbids-per-track-artist-ids">enrich: chapter_artist_mbids</a> for the fix workflow.</p>
 <h2 id="deezer-override-file">Deezer override file<a class="headerlink" href="#deezer-override-file" title="Permanent link">&para;</a></h2>
 <p><code>artist_deezer_ids.json</code> lives next to <code>artist_mbids.json</code> and pins an artist to a Deezer artist ID, or to no Deezer photo at all. Use it when the Deezer link on MusicBrainz leads to the wrong page or a photo you do not want.</p>
-<div class="language-json highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="p">{</span>
-</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="w">    </span><span class="nt">"Bart Skils"</span><span class="p">:</span><span class="w"> </span><span class="mi">468677</span><span class="p">,</span>
-</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="w">    </span><span class="nt">"Argy"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
-</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="p">{</span>
+</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="w">    </span><span class="nt">"Bart Skils"</span><span class="p">:</span><span class="w"> </span><span class="mi">468677</span><span class="p">,</span>
+</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="w">    </span><span class="nt">"Argy"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The number is the ID in the artist's Deezer address (<code>https://www.deezer.com/artist/468677</code>). <code>null</code> means "no Deezer photo", so the next source in <code>artist_background_priority</code> is used. Names match case-insensitively; the file never expires and CrateDigger never writes to it. A pinned page whose picture is not a photo is still skipped.</p>
 <h2 id="spotify-override-file">Spotify override file<a class="headerlink" href="#spotify-override-file" title="Permanent link">&para;</a></h2>
 <p><code>artist_spotify_ids.json</code> lives next to <code>artist_mbids.json</code>. It pins an artist to a Spotify artist page, or to no Spotify photo at all. It only has an effect when <a href="#spotify">Spotify</a> is turned on.</p>
-<div class="language-json highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="p">{</span>
-</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="w">    </span><span class="nt">"Armin van Buuren"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0SfsnGyD8FpIN4U4WCkBZ5"</span><span class="p">,</span>
-</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="w">    </span><span class="nt">"Agents Of Time"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
-</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="p">{</span>
+</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="w">    </span><span class="nt">"Armin van Buuren"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0SfsnGyD8FpIN4U4WCkBZ5"</span><span class="p">,</span>
+</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="w">    </span><span class="nt">"Agents Of Time"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The ID is the 22-character code in the artist's Spotify address, after <code>/artist/</code>. <code>null</code> removes a saved Spotify photo and uses the next source. Names match case-insensitively, and CrateDigger never writes to this file. A new ID takes effect when the saved photo expires; delete the artist's <code>spotify-artist.jpg</code> to see it on the next run.</p>
 <h2 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>

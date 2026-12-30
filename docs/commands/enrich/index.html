@@ -1574,7 +1574,7 @@ when the file is missing.</p>
 </tr>
 <tr>
 <td>Festival folder</td>
-<td>Curated festival logo, then gradient</td>
+<td>Your own festival logo, then the one from the <a href="../../configuration/#logo-collection">logo collection</a>, then gradient</td>
 </tr>
 <tr>
 <td>Year folder</td>
@@ -1792,7 +1792,8 @@ to your MKV tags and posters:</p>
 do not need <code>--regenerate</code> for that. Updated artist names, genres, stage information, and
 other tracklist fields are picked up from the newly embedded tags.</p>
 <h2 id="optional-curated-festival-logos">Optional: curated festival logos<a class="headerlink" href="#optional-curated-festival-logos" title="Permanent link">&para;</a></h2>
-<p>Festival folder posters use a curated logo if one is available, and fall back to a color
+<p>Festival folder posters use your own logo if there is one, then the logo from CrateDigger's
+<a href="../../configuration/#logo-collection">public collection</a>, and otherwise a color
 gradient if not. Adding a logo for a festival upgrades its folder poster from a plain
 gradient to a logo-based design. You can add logos at any time and then re-run to rebuild:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>posters<span class="w"> </span>--regenerate

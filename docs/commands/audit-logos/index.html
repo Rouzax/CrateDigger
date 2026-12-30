@@ -1190,7 +1190,7 @@
 <h1 id="audit-logos">audit-logos<a class="headerlink" href="#audit-logos" title="Permanent link">&para;</a></h1>
 <p>Check which places in your library have curated logo files for poster generation.</p>
 <h2 id="what-this-is-for">What this is for<a class="headerlink" href="#what-this-is-for" title="Permanent link">&para;</a></h2>
-<p>When <code>enrich</code> generates a <code>folder.jpg</code> poster for a place folder, it uses a curated logo if one is available. Without a logo, the poster falls back to a color gradient. <code>audit-logos</code> shows you exactly which places in your library have logos and which do not, and tells you where to place a logo file for any that are missing.</p>
+<p>When <code>enrich</code> generates a <code>folder.jpg</code> poster for a place folder, it uses a curated logo if one is available. Without a logo of yours, it uses the one from the <a href="../../configuration/#logo-collection">logo collection</a>, and without that a color gradient. <code>audit-logos</code> shows you exactly which places in your library have logos and which do not, and tells you where to place a logo file for any that are missing.</p>
 <p>A "place" here is any event location CrateDigger routes a set by: a festival (Tomorrowland), a standalone venue (Red Rocks), or a free-text location from the tracklist page. Artist-routed sets are not listed; their posters use artist artwork, not place logos.</p>
 <p>Run this any time you want to improve poster quality for a specific place, or after adding a new logo to verify it was picked up correctly.</p>
 <h2 id="before-you-start">Before you start<a class="headerlink" href="#before-you-start" title="Permanent link">&para;</a></h2>
@@ -1234,6 +1234,7 @@
 <p><code>audit-logos</code> scans your library for all recognized place names (festivals, venues, and locations), then checks whether a logo file exists for each one.</p>
 <p><strong>Places with logos:</strong> the place name and the path to the logo file being used.</p>
 <p><strong>Places using the parent's logo:</strong> festival editions without a logo of their own, such as Dreamstate Australia, that use the logo of the main festival. Posters already show that logo, so you only need to add one if you want a different logo for the edition.</p>
+<p><strong>Places with a logo from the collection:</strong> places without a logo of yours, for which CrateDigger uses the one from its <a href="../../configuration/#logo-collection">public collection</a>. Add your own only if you want a different one.</p>
 <p><strong>Places missing logos:</strong> the place name and two suggested paths where you can place a logo file (library-local or user-level).</p>
 <p><strong>Unmatched logo folders:</strong> folders that exist inside your logo directories but do not match any place currently in your library. Usually these are leftovers from files you removed.</p>
 <p><strong>Unsupported formats:</strong> any logo files using a format CrateDigger cannot read (SVG, GIF, BMP, TIFF). Rename or convert them to a supported format.</p>
