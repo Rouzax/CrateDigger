@@ -980,6 +980,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#festival-edition-posters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Festival edition posters
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#index-for-the-kodi-add-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Index for the Kodi add-on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#jellyfin-and-plex" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1253,6 +1275,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#festival-edition-posters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Festival edition posters
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#index-for-the-kodi-add-on" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Index for the Kodi add-on
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#jellyfin-and-plex" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1457,6 +1501,35 @@
 </tr>
 </tbody>
 </table>
+<h2 id="festival-edition-posters">Festival edition posters<a class="headerlink" href="#festival-edition-posters" title="Permanent link">&para;</a></h2>
+<p>CrateDigger can make a portrait poster for each festival edition in your library, such as "EDC Las Vegas 2026". They are meant for the CrateDigger add-on for Kodi, which is still in development. Kodi itself and other players do not use them, so leave this off if you do not plan to use the add-on.</p>
+<p>To turn it on, add this to your <code>config.toml</code>:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">[kodi]</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">addon_files</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span></code></pre></div>
+<p>The next <code>enrich</code>, or <code>organize --enrich</code>, then writes one 1000x1500 poster per edition to <code>.cratedigger/kodi/festivals/</code> inside your library. Your videos and existing posters are not changed.</p>
+<ul>
+<li><strong>With a curated logo:</strong> the poster shows the festival's logo, name and year. See <a href="../places/#curated-assets-logos-and-artwork">places: curated assets</a> for adding one.</li>
+<li><strong>Without a logo:</strong> a blurred photo from one of the edition's sets fills the top, so the poster has the colors of the event but does not look like the poster of a single set. A main stage set is preferred, then the earliest one.</li>
+</ul>
+<p>The posters always cover the whole library, also when you run <code>enrich</code> on one folder. A poster is drawn again only when its name, logo, photo or color changed, or when you use <code>--regenerate</code>. A changed poster gets a new file name, and the old file is deleted on the next run. Nothing is deleted when CrateDigger could not read the whole library or could not make every poster. Concerts, and sets where neither a place nor a stage is known, get no edition poster.</p>
+<p>With <code>--only</code>, the posters are still checked at the end of the run, so that they match the <a href="#index-for-the-kodi-add-on">add-on index</a>. <code>--regenerate</code> redraws them only when <code>posters</code> is in the list, or when you leave out <code>--only</code>.</p>
+<h2 id="index-for-the-kodi-add-on">Index for the Kodi add-on<a class="headerlink" href="#index-for-the-kodi-add-on" title="Permanent link">&para;</a></h2>
+<p>With <code>addon_files</code> on, every <code>enrich</code> and <code>organize --enrich</code> ends by writing <code>.cratedigger/kodi/index.json</code> inside your library. The CrateDigger add-on for Kodi reads this file instead of searching through your videos. It lists every set with its artists, edition, stage, date, artwork and tracks. A dry run writes nothing.</p>
+<p>The index always describes the whole library, also when you run <code>enrich</code> on one folder. The run ends with a line such as <code>Kodi add-on index: 202 sets</code>.</p>
+<ul>
+<li><strong><code>identify</code> does not write the index.</strong> New tags, and videos you moved or deleted by hand, show up after the next <code>enrich</code>.</li>
+<li><strong>A video that cannot be read</strong> keeps the entry it had. A new video that cannot be read is left out until a later run. The line at the end tells you how many there were, and the log names them.</li>
+<li><strong>When the library cannot be read completely,</strong> for example because a network share dropped out, the old index stays and the run says <code>not written</code>.</li>
+<li><strong><code>mkvextract</code> is needed</strong> for the tracks. Without it no index is written.</li>
+</ul>
+<p>The same run makes the pictures that only the add-on uses:</p>
+<ul>
+<li><strong><code>backgrounds/</code></strong> has a blurred version of each set's landscape image, for behind the text.</li>
+<li><strong><code>artists/</code></strong> has a poster for each artist who has no folder for all their sets, such as the second name of a back-to-back set or a member of a group. It shows the artist's photo when CrateDigger has one stored, and otherwise only the name.</li>
+</ul>
+<p>A picture is made again only when the image it comes from changed. The old one is deleted one run later, and only when every video could be read. The first run takes longest, because every picture is new.</p>
+<p>Next to the index, <code>image-hashes.json</code> remembers which pictures were already checked. You can delete it; the next run then takes a little longer.</p>
 <h2 id="jellyfin-and-plex">Jellyfin and Plex<a class="headerlink" href="#jellyfin-and-plex" title="Permanent link">&para;</a></h2>
 <p><strong>Jellyfin</strong> reads the same musicvideo <abbr title="Sidecar metadata file written next to each video, read by Kodi, Jellyfin and Plex">NFO</abbr> spec and artwork sidecars CrateDigger writes. No Jellyfin-specific setup is needed. Point Jellyfin at the library folder and it picks up titles, artists, genres, tags, posters, thumbs, and fanart from the sidecar files automatically. Set the library's content type to <strong>Music videos</strong>; it is the only type that indexes artists, which is what makes an artist-based library browsable.</p>
 <p>Two Jellyfin limits are worth knowing, because neither applies to Kodi:</p>

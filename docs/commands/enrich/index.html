@@ -1570,7 +1570,7 @@ when the file is missing.</p>
 <tbody>
 <tr>
 <td>Artist folder</td>
-<td>The artist's Deezer photo, then DJ artwork from 1001Tracklists, then fanart.tv, then gradient (order set by <a href="../../configuration/#poster-settings"><code>artist_background_priority</code></a>)</td>
+<td>The artist's Deezer photo, then their Spotify photo if you <a href="../../configuration/#spotify">turned that on</a>, then DJ artwork from 1001Tracklists, then fanart.tv, then gradient (order set by <a href="../../configuration/#poster-settings"><code>artist_background_priority</code></a>)</td>
 </tr>
 <tr>
 <td>Festival folder</td>
@@ -1588,6 +1588,12 @@ metadata. Curated festival logos can be added to improve festival folder posters
 <p>Both the per-video poster and the folder poster fall back to a color gradient if no
 background image is available, so every recording and every folder gets a poster regardless
 of whether a thumbnail exists. Use <code>--regenerate</code> to rebuild existing posters.</p>
+<p>When <code>addon_files</code> is on in the <code>[kodi]</code> settings, every <code>enrich</code> run ends by making one
+poster per festival edition and an index of the library for the Kodi add-on, also with
+<code>--only</code>. It reports them on lines such as <code>Edition posters: 2 drawn, 47 up to date</code> and
+<code>Kodi add-on index: 202 sets</code>. See
+<a href="../../kodi-integration/#festival-edition-posters">festival edition posters</a> and
+<a href="../../kodi-integration/#index-for-the-kodi-add-on">index for the Kodi add-on</a>.</p>
 <h3 id="cover-embedded-mkv-cover-attachment">cover: embedded MKV cover attachment<a class="headerlink" href="#cover-embedded-mkv-cover-attachment" title="Permanent link">&para;</a></h3>
 <p>Embeds the set poster into each MKV file as the primary <code>cover.jpg</code> attachment
 (portrait, 1000x1500), so video players that read embedded cover art show a portrait poster
@@ -1707,6 +1713,14 @@ An entry in that file fixes the ID everywhere, per-chapter and album-level alike
 <tr>
 <td><code>folder.jpg</code></td>
 <td><code>posters</code> (one per folder; generated even without a thumbnail, using gradient fallback)</td>
+</tr>
+<tr>
+<td><code>.cratedigger/kodi/festivals/*.jpg</code> in the library</td>
+<td>every run, only with <code>[kodi] addon_files</code> on (one per festival edition)</td>
+</tr>
+<tr>
+<td><code>.cratedigger/kodi/index.json</code>, <code>image-hashes.json</code>, <code>backgrounds/*.jpg</code> and <code>artists/*.jpg</code> in the library</td>
+<td>every run, only with <code>[kodi] addon_files</code> on</td>
 </tr>
 <tr>
 <td><code>cover.jpg</code> attachment inside the MKV</td>

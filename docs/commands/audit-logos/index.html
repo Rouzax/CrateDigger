@@ -721,6 +721,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#finding-missing-logos-with-suggest" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Finding missing logos with <code>--suggest</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-place-logo-files" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1047,6 +1058,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#finding-missing-logos-with-suggest" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Finding missing logos with <code>--suggest</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-place-logo-files" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1187,6 +1209,11 @@
 </thead>
 <tbody>
 <tr>
+<td><code>--suggest</code></td>
+<td></td>
+<td>Look online for missing logos and ask you about each one</td>
+</tr>
+<tr>
 <td><code>--config &lt;path&gt;</code></td>
 <td></td>
 <td>Path to a config.toml file</td>
@@ -1206,9 +1233,50 @@
 <h2 id="what-it-reports">What it reports<a class="headerlink" href="#what-it-reports" title="Permanent link">&para;</a></h2>
 <p><code>audit-logos</code> scans your library for all recognized place names (festivals, venues, and locations), then checks whether a logo file exists for each one.</p>
 <p><strong>Places with logos:</strong> the place name and the path to the logo file being used.</p>
+<p><strong>Places using the parent's logo:</strong> festival editions without a logo of their own, such as Dreamstate Australia, that use the logo of the main festival. Posters already show that logo, so you only need to add one if you want a different logo for the edition.</p>
 <p><strong>Places missing logos:</strong> the place name and two suggested paths where you can place a logo file (library-local or user-level).</p>
 <p><strong>Unmatched logo folders:</strong> folders that exist inside your logo directories but do not match any place currently in your library. Usually these are leftovers from files you removed.</p>
 <p><strong>Unsupported formats:</strong> any logo files using a format CrateDigger cannot read (SVG, GIF, BMP, TIFF). Rename or convert them to a supported format.</p>
+<h2 id="finding-missing-logos-with-suggest">Finding missing logos with <code>--suggest</code><a class="headerlink" href="#finding-missing-logos-with-suggest" title="Permanent link">&para;</a></h2>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cratedigger<span class="w"> </span>audit-logos<span class="w"> </span>~/Music/Library/<span class="w"> </span>--suggest
+</span></code></pre></div>
+<p>After the report, CrateDigger goes through the places without a logo one by one. It looks up the event or venue on 1001Tracklists and opens a picture with the logos it found, each above a sample poster made with it. You then choose:</p>
+<table>
+<thead>
+<tr>
+<th>Answer</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A number</td>
+<td>That image is saved as the logo</td>
+</tr>
+<tr>
+<td><code>w</code></td>
+<td>You enter the address of the event's own website, and CrateDigger offers the images it finds there</td>
+</tr>
+<tr>
+<td><code>s</code></td>
+<td>Nothing is saved; you are asked again next time</td>
+</tr>
+<tr>
+<td><code>n</code></td>
+<td>Nothing is saved, and <code>--suggest</code> never asks about this place again</td>
+</tr>
+<tr>
+<td><code>q</code></td>
+<td>Stops; logos you already chose stay saved</td>
+</tr>
+</tbody>
+</table>
+<p>If the picture does not open by itself, open the file shown after <code>Preview:</code>. The previews are deleted when the command ends.</p>
+<p>Look closely before you choose: some pages have a cropped picture, a very dark logo, or the logo of a related event.</p>
+<p><strong>What you need:</strong> a terminal, and your 1001Tracklists login (see <a href="../../configuration/">Configuration</a>). Without a login you can still enter website addresses. SVG images, images smaller than 150 pixels and very long, narrow images are not offered.</p>
+<p><strong>What it saves:</strong> the chosen image goes into the user-level folder below, so every library can use it. An existing logo is never replaced. Your videos, tags and existing posters do not change; at the end the command prints how to redraw the posters.</p>
+<p>Logos usually belong to the event or venue. Check that you may use an image before you save it, especially if you share the posters.</p>
+<p>To be asked again about places you answered with <code>n</code>, delete <code>logo-suggestions.json</code> from CrateDigger's state folder (<code>~/.local/state/CrateDigger/</code> on Linux).</p>
 <h2 id="where-to-place-logo-files">Where to place logo files<a class="headerlink" href="#where-to-place-logo-files" title="Permanent link">&para;</a></h2>
 <p>Logo files go in a folder named after the place, inside one of two locations:</p>
 <table>
@@ -1241,25 +1309,28 @@
 <p>The place folder name must match the canonical display name CrateDigger uses for that place (the same name shown in the audit output).</p>
 <p><strong>Supported formats:</strong> JPG, PNG, WebP.</p>
 <h2 id="example">Example<a class="headerlink" href="#example" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>cratedigger<span class="w"> </span>audit-logos<span class="w"> </span>~/Music/Library/
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>cratedigger<span class="w"> </span>audit-logos<span class="w"> </span>~/Music/Library/
 </span></code></pre></div>
 <p>Sample output:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>Library: /home/user/Music/Library
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>Places found: 12
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>With curated logo (8):
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>  Tomorrowland: /home/user/CrateDigger/places/Tomorrowland/logo.png
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>  AMF: /home/user/CrateDigger/places/AMF/logo.png
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>  ...
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>Missing curated logo (4):
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>  Red Rocks
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    -&gt; place logo at: /home/user/Music/Library/.cratedigger/places/Red Rocks/logo.png
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>       or user-level: /home/user/CrateDigger/places/Red Rocks/logo.png
-</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>  ...
+<div class="language-text highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>Library: /home/user/Music/Library
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>Places found: 12
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>With curated logo (8):
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  Tomorrowland: /home/user/CrateDigger/places/Tomorrowland/logo.png
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>  AMF: /home/user/CrateDigger/places/AMF/logo.png
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>  ...
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>Using the parent's logo (1):
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>  Dreamstate Australia: /home/user/CrateDigger/places/Dreamstate/logo.png
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>Missing curated logo (3):
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>  Red Rocks
+</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    -&gt; place logo at: /home/user/Music/Library/.cratedigger/places/Red Rocks/logo.png
+</span><span id="__span-3-15"><a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a>       or user-level: /home/user/CrateDigger/places/Red Rocks/logo.png
+</span><span id="__span-3-16"><a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>  ...
 </span></code></pre></div>
 <p>After adding a logo for a missing place, regenerate its poster:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>posters<span class="w"> </span>--regenerate
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>posters<span class="w"> </span>--regenerate
 </span></code></pre></div>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
