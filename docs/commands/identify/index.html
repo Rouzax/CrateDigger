@@ -1792,6 +1792,12 @@ you skip this step.</p>
 <td>Ignore stored results and re-identify the file, even if chapters are already embedded</td>
 </tr>
 <tr>
+<td><code>--check-all</code></td>
+<td></td>
+<td>off</td>
+<td>With <code>--auto</code> on a folder: also check sets that are not due yet</td>
+</tr>
+<tr>
 <td><code>--delay &lt;seconds&gt;</code></td>
 <td></td>
 <td>10</td>
@@ -2141,7 +2147,9 @@ in your <a href="../../configuration/#tracklists">config</a>.</p>
 reuses it rather than searching again.</p>
 <ul>
 <li><strong>Interactive mode:</strong> you are prompted to use the stored URL, skip the file, or search again</li>
-<li><strong>Auto mode:</strong> the stored URL is used automatically</li>
+<li><strong>Auto mode:</strong> the stored URL is used automatically. For a folder, only the sets that are
+  due are checked: recent sets every week, older ones every 4 or 12 weeks. See
+  <a href="../../tracklists/#which-sets-are-checked">which sets are checked</a>.</li>
 </ul>
 <p>Use <code>--regenerate</code> (also accepted as <code>--fresh</code>) to ignore stored results and start fresh:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>cratedigger<span class="w"> </span>identify<span class="w"> </span>~/Music/Library/<span class="w"> </span>--regenerate<span class="w"> </span>--auto
@@ -2152,14 +2160,14 @@ forces a full re-tag even when the chapter structure has not changed.</p>
 improves over time. A tracklist that had unidentified tracks or missing metadata when you
 first ran <code>identify</code> may be much more complete a few months later, with more tracks matched,
 artist IDs resolved, and labels filled in. Running <code>identify --auto</code> on your library every
-few months picks up those improvements automatically. Files with a stored tracklist URL are
-re-fetched from 1001Tracklists and updated if anything changed; files without a stored URL
-are searched and auto-selected if CrateDigger is confident enough; everything else is left
+week or month picks up those improvements automatically. Files with a stored tracklist URL
+are re-fetched from 1001Tracklists when they are due and updated if anything changed; files
+without a stored URL are searched and auto-selected if CrateDigger is confident enough; everything else is left
 alone.</p>
 <h3 id="self-healing">Self-healing<a class="headerlink" href="#self-healing" title="Permanent link">&para;</a></h3>
 <p>If a file has chapters but is missing some expected per-chapter or album-level tags (for
 example, files identified with an older version of CrateDigger), the full tagging pass
-runs automatically on the next <code>identify</code> run, reusing the stored tracklist URL so your
+runs automatically the next time <code>identify</code> checks the file, reusing the stored tracklist URL so your
 curated match is preserved. You do not need <code>--regenerate</code> for this. CrateDigger detects
 the gap and fills it in.</p>
 <h2 id="preview-mode">Preview mode<a class="headerlink" href="#preview-mode" title="Permanent link">&para;</a></h2>

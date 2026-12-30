@@ -1021,6 +1021,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#identify-did-not-pick-up-a-correction-on-1001tracklists" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        identify did not pick up a correction on 1001Tracklists
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#monthly-export-limit-30-exceeded" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1512,6 +1523,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#identify-did-not-pick-up-a-correction-on-1001tracklists" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        identify did not pick up a correction on 1001Tracklists
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#monthly-export-limit-30-exceeded" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1949,7 +1971,12 @@
 <p>To fix this, rename the file to include the <code>[youtubeid]</code> suffix from the correct source video (for example, <code>Set Name [dQw4w9WgXcQ].mkv</code>) and re-run <code>identify</code>. Alternatively, if your file's duration is close to one of the listed source durations, CrateDigger may match by duration automatically on the next run. See <a href="../tracklists/#multi-source-tracklists">Multi-source tracklists</a> for the full matching priority.</p>
 <h3 id="cratedigger-is-rate-limited-by-1001tracklists">CrateDigger is rate-limited by 1001Tracklists<a class="headerlink" href="#cratedigger-is-rate-limited-by-1001tracklists" title="Permanent link">&para;</a></h3>
 <p>If 1001Tracklists returns a rate-limit response, CrateDigger waits 30 seconds and retries, for about two minutes. If the site still refuses, the files that need a page from it are left unchanged and listed as <code>Not checked</code>. Open <a href="https://www.1001tracklists.com">1001tracklists.com</a> in your browser, solve the captcha, and run <code>identify</code> again later.</p>
+<p>In a folder where every set already has a tracklist, <code>identify --auto</code> checks only the sets that are due. <code>--check-all</code> and <code>--regenerate</code> ask for every page, which in a large library can lead to a block. See <a href="../tracklists/#which-sets-are-checked">which sets are checked</a>.</p>
 <p>Increase the delay between files to reduce the chance of hitting rate limits: set <code>tracklists.delay_seconds</code> in your config (default: 10 seconds).</p>
+<h3 id="identify-did-not-pick-up-a-correction-on-1001tracklists">identify did not pick up a correction on 1001Tracklists<a class="headerlink" href="#identify-did-not-pick-up-a-correction-on-1001tracklists" title="Permanent link">&para;</a></h3>
+<p>The set was probably not due for a check; the summary counts such sets as <code>not_due</code>. Name the file itself and it is checked at once:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>cratedigger<span class="w"> </span>identify<span class="w"> </span><span class="s2">"/path/to/recording.mkv"</span><span class="w"> </span>--auto
+</span></code></pre></div>
 <h3 id="monthly-export-limit-30-exceeded">"Monthly export limit (30) exceeded"<a class="headerlink" href="#monthly-export-limit-30-exceeded" title="Permanent link">&para;</a></h3>
 <p>Older versions fetched tracklist data through the 1001Tracklists export
 API, which is limited to 30 calls per account per month. One <code>identify</code>
@@ -1960,7 +1987,7 @@ upgrade CrateDigger. The limit is per account and resets monthly; no
 action on your 1001Tracklists account is needed.</p>
 <h3 id="identify-updated-but-enrich-still-shows-old-metadata">identify updated but enrich still shows old metadata<a class="headerlink" href="#identify-updated-but-enrich-still-shows-old-metadata" title="Permanent link">&para;</a></h3>
 <p>After re-running <code>identify</code> to pick up updated tracklist data, run <code>enrich</code> again:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/
 </span></code></pre></div>
 <p><abbr title="Sidecar metadata file written next to each video, read by Kodi, Jellyfin and Plex">NFO</abbr> files are automatically regenerated when metadata changes, so no extra flag is needed for tags and NFOs. If you also want to rebuild posters and artwork, which use existence-only checks, add <code>--regenerate</code> to force those files to be overwritten as well.</p>
 <hr />
@@ -1980,8 +2007,8 @@ action on your 1001Tracklists account is needed.</p>
 <h2 id="enrich">enrich<a class="headerlink" href="#enrich" title="Permanent link">&para;</a></h2>
 <h3 id="not-a-cratedigger-library">"not a CrateDigger library"<a class="headerlink" href="#not-a-cratedigger-library" title="Permanent link">&para;</a></h3>
 <p>The folder you passed to <code>enrich</code> does not have a <code>.cratedigger/</code> marker. Run <code>organize</code> on your library first:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>cratedigger<span class="w"> </span>organize<span class="w"> </span>~/Downloads/sets/<span class="w"> </span>--output<span class="w"> </span>~/Music/Library/
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>cratedigger<span class="w"> </span>organize<span class="w"> </span>~/Downloads/sets/<span class="w"> </span>--output<span class="w"> </span>~/Music/Library/
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/
 </span></code></pre></div>
 <h3 id="no-thumbnail-is-produced-for-some-files">No thumbnail is produced for some files<a class="headerlink" href="#no-thumbnail-is-produced-for-some-files" title="Permanent link">&para;</a></h3>
 <p>CrateDigger tries three sources for cover art, in order:</p>
@@ -1992,26 +2019,26 @@ action on your 1001Tracklists account is needed.</p>
 </ol>
 <p>If you are getting gradient thumbnails and want actual artwork, either embed a thumbnail when downloading (see <a href="../getting-started/#preparing-your-recordings">getting started: preparing your recordings</a>) or install the <code>vision</code> extra:</p>
 <p><strong>pipx</strong>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>pipx<span class="w"> </span>install<span class="w"> </span><span class="s2">"cratedigger[vision] @ git+https://github.com/Rouzax/CrateDigger.git"</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>pipx<span class="w"> </span>install<span class="w"> </span><span class="s2">"cratedigger[vision] @ git+https://github.com/Rouzax/CrateDigger.git"</span>
 </span></code></pre></div></p>
 <p><strong>pip</strong>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"cratedigger[vision] @ git+https://github.com/Rouzax/CrateDigger.git"</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"cratedigger[vision] @ git+https://github.com/Rouzax/CrateDigger.git"</span>
 </span></code></pre></div></p>
 <h3 id="posters-are-not-generated-for-some-files">Posters are not generated for some files<a class="headerlink" href="#posters-are-not-generated-for-some-files" title="Permanent link">&para;</a></h3>
 <p>The per-video poster (<code>{stem}-poster.jpg</code>) requires <code>{stem}-thumb.jpg</code> to exist first. If you ran <code>--only posters</code> without running <code>art</code> first, no thumb exists yet. Either run the full enrich (without <code>--only</code>) so <code>art</code> runs before <code>posters</code>, or run them in sequence:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>art
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>posters
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>art
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>posters
 </span></code></pre></div>
 <h3 id="artist-artwork-from-fanarttv-is-not-downloading">Artist artwork from fanart.tv is not downloading<a class="headerlink" href="#artist-artwork-from-fanarttv-is-not-downloading" title="Permanent link">&para;</a></h3>
 <p>Fanart.tv artwork requires a MusicBrainz ID to be resolved for the artist. If <code>fanart</code> runs before <code>chapter_artist_mbids</code>, or if the artist's <abbr title="MusicBrainz Identifier, the stable ID MusicBrainz assigns to an artist or recording">MBID</abbr> has not been resolved yet, the lookup is skipped.</p>
 <p>Run <code>chapter_artist_mbids</code> first to resolve <abbr title="MusicBrainz Identifiers, the stable IDs MusicBrainz assigns to artists and recordings">MBIDs</abbr>, then rerun enrich:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>chapter_artist_mbids
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>fanart
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>chapter_artist_mbids
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>fanart
 </span></code></pre></div>
 <p>If the artist still has no <abbr title="MusicBrainz Identifier, the stable ID MusicBrainz assigns to an artist or recording">MBID</abbr> after that, they may not be in the MusicBrainz database or the search may be returning the wrong result. Add the correct <abbr title="MusicBrainz Identifier, the stable ID MusicBrainz assigns to an artist or recording">MBID</abbr> to <code>artist_mbids.json</code> manually (<code>~/CrateDigger/artist_mbids.json</code> on Linux or macOS, <code>Documents\CrateDigger\artist_mbids.json</code> on Windows):</p>
-<div class="language-json highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="p">{</span>
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">    </span><span class="nt">"Artist Name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"</span>
-</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="p">{</span>
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">    </span><span class="nt">"Artist Name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"</span>
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>Find the correct <abbr title="MusicBrainz Identifier, the stable ID MusicBrainz assigns to an artist or recording">MBID</abbr> at <a href="https://musicbrainz.org">musicbrainz.org</a>.</p>
 <h3 id="musicbrainz-ids-are-not-resolving-for-some-artists">MusicBrainz IDs are not resolving for some artists<a class="headerlink" href="#musicbrainz-ids-are-not-resolving-for-some-artists" title="Permanent link">&para;</a></h3>
@@ -2020,14 +2047,14 @@ action on your 1001Tracklists account is needed.</p>
 <li>Check if the search is returning the wrong artist (a name collision). Run with <code>--verbose</code> to see what MusicBrainz returns.</li>
 <li>Look up the correct <abbr title="MusicBrainz Identifier, the stable ID MusicBrainz assigns to an artist or recording">MBID</abbr> at <a href="https://musicbrainz.org">musicbrainz.org</a> and add it to your override file:</li>
 </ol>
-<div class="language-json highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="p">{</span>
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">    </span><span class="nt">"Afrojack"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3abb6f9f-5b6a-4f1f-8a2d-1111111111aa"</span>
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="p">{</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="w">    </span><span class="nt">"Afrojack"</span><span class="p">:</span><span class="w"> </span><span class="s2">"3abb6f9f-5b6a-4f1f-8a2d-1111111111aa"</span>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="p">}</span>
 </span></code></pre></div>
 <ol>
 <li>Rerun (no <code>--regenerate</code> needed):</li>
 </ol>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>chapter_artist_mbids,album_artist_mbids
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>chapter_artist_mbids,album_artist_mbids
 </span></code></pre></div>
 <p>CrateDigger detects that the resolved ID has changed and writes the update automatically.</p>
 <p>See <a href="../configuration/#artist-mbid-override-file">Configuration: artist <abbr title="MusicBrainz Identifier, the stable ID MusicBrainz assigns to an artist or recording">MBID</abbr> override file</a> for details.</p>
@@ -2038,7 +2065,7 @@ action on your 1001Tracklists account is needed.</p>
 <li>Place a logo file at the path the command suggests (for example, <code>~/CrateDigger/places/Tomorrowland/logo.png</code> on Linux or macOS, <code>Documents\CrateDigger\places\Tomorrowland\logo.png</code> on Windows)</li>
 <li>Regenerate the folder posters:</li>
 </ol>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>posters<span class="w"> </span>--regenerate
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>posters<span class="w"> </span>--regenerate
 </span></code></pre></div>
 <p>See <a href="../commands/audit-logos/">audit-logos</a> and <a href="../places/#curated-assets-logos-and-artwork">Places: curated assets</a> for supported formats and placement paths.</p>
 <hr />
@@ -2056,18 +2083,18 @@ action on your 1001Tracklists account is needed.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Linux</label><label for="__tabbed_2_2">macOS</label><label for="__tabbed_2_3">Windows (PowerShell)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>rm<span class="w"> </span>-rf<span class="w"> </span>~/.cache/CrateDigger/artists/
-</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>fanart
-</span></code></pre></div>
-</div>
-<div class="tabbed-block">
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>rm<span class="w"> </span>-rf<span class="w"> </span>~/Library/Caches/CrateDigger/artists/
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>rm<span class="w"> </span>-rf<span class="w"> </span>~/.cache/CrateDigger/artists/
 </span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>fanart
 </span></code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="language-powershell highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nb">Remove-Item</span> <span class="n">-Recurse</span> <span class="s2">"$env:LOCALAPPDATA\CrateDigger\Cache\artists"</span>
-</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="n">cratedigger</span> <span class="n">enrich</span> <span class="p">~/</span><span class="n">Music</span><span class="p">/</span><span class="n">Library</span><span class="p">/</span> <span class="p">-</span><span class="n">-only</span> <span class="n">fanart</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>rm<span class="w"> </span>-rf<span class="w"> </span>~/Library/Caches/CrateDigger/artists/
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>fanart
+</span></code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="language-powershell highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="nb">Remove-Item</span> <span class="n">-Recurse</span> <span class="s2">"$env:LOCALAPPDATA\CrateDigger\Cache\artists"</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="n">cratedigger</span> <span class="n">enrich</span> <span class="p">~/</span><span class="n">Music</span><span class="p">/</span><span class="n">Library</span><span class="p">/</span> <span class="p">-</span><span class="n">-only</span> <span class="n">fanart</span>
 </span></code></pre></div>
 </div>
 </div>
@@ -2080,9 +2107,9 @@ action on your 1001Tracklists account is needed.</p>
 <p>The username or password does not match Kodi's web server credentials. Check the <code>kodi.username</code> and <code>kodi.password</code> values in your config against the Kodi settings.</p>
 <h3 id="items-are-not-updating-in-kodi-after-a-sync">Items are not updating in Kodi after a sync<a class="headerlink" href="#items-are-not-updating-in-kodi-after-a-sync" title="Permanent link">&para;</a></h3>
 <p>The library path that Kodi uses may not match the path CrateDigger is using. If they differ (for example, Kodi accesses the library over a network share while CrateDigger uses a local path), configure path mapping in your <code>kodi</code> config:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="k">[kodi.path_mapping]</span>
-</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="n">local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/home/user/Music/Library/"</span>
-</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="n">kodi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"smb://server/music/Library/"</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="k">[kodi.path_mapping]</span>
+</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="n">local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/home/user/Music/Library/"</span>
+</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="n">kodi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"smb://server/music/Library/"</span>
 </span></code></pre></div>
 <p>See <a href="../kodi-integration/#path-mapping">Kodi integration: path mapping</a> for details.</p>
 <h3 id="sync-runs-but-nothing-changes-in-kodi">Sync runs but nothing changes in Kodi<a class="headerlink" href="#sync-runs-but-nothing-changes-in-kodi" title="Permanent link">&para;</a></h3>
