@@ -262,8 +262,11 @@ def extract_chapter_tags_by_uid(filepath: Path) -> dict[int, dict[str, str]]:
     produce.
     """
     root = extract_all_tags(filepath)
-    if root is None:
-        return {}
+    return chapter_tags_from_root(root) if root is not None else {}
+
+
+def chapter_tags_from_root(root: ET.Element) -> dict[int, dict[str, str]]:
+    """As extract_chapter_tags_by_uid, for tags that were already extracted."""
     result: dict[int, dict[str, str]] = {}
     for tag in root.iter("Tag"):
         targets = tag.find("Targets")

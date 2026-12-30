@@ -202,7 +202,7 @@ def measure_w(font: ImageFont.FreeTypeFont, text: str) -> int:
 
 
 # --- Color contrast (WCAG) ---
-# Shared primitive: _wcag_contrast(color, bg=...). Directional helpers build on it:
+# Shared primitive: wcag_contrast(color, bg=...). Directional helpers build on it:
 #   _ensure_contrast        - brighten a color until it reads on a dark background
 #   _darken_for_white_text  - darken a fill until white text reads on it
 
@@ -217,7 +217,7 @@ def _wcag_luminance(r: int, g: int, b: int) -> float:
     return 0.2126 * _linearize(r) + 0.7152 * _linearize(g) + 0.0722 * _linearize(b)
 
 
-def _wcag_contrast(
+def wcag_contrast(
     r: int, g: int, b: int, bg: tuple[int, int, int] = (10, 10, 10)
 ) -> float:
     """Calculate WCAG contrast ratio against a dark background."""
@@ -231,7 +231,7 @@ def _ensure_contrast(
     r: int, g: int, b: int, min_ratio: float = 4.5
 ) -> tuple[int, int, int]:
     """Boost color brightness until it meets WCAG AA contrast against dark background."""
-    if _wcag_contrast(r, g, b) >= min_ratio:
+    if wcag_contrast(r, g, b) >= min_ratio:
         return (r, g, b)
     h, s, v = rgb_to_hsv(r / 255, g / 255, b / 255)
     ri, gi, bi = (
@@ -244,7 +244,7 @@ def _ensure_contrast(
         s = max(s - 0.01, 0.3)  # slightly desaturate to gain luminance
         nr, ng, nb = hsv_to_rgb(h, s, v)
         ri, gi, bi = int(nr * 255), int(ng * 255), int(nb * 255)
-        if _wcag_contrast(ri, gi, bi) >= min_ratio:
+        if wcag_contrast(ri, gi, bi) >= min_ratio:
             return (ri, gi, bi)
     return (ri, gi, bi)
 
@@ -256,11 +256,11 @@ def _darken_for_white_text(
 
     The inverse of :func:`_ensure_contrast` (which brightens a color to read on a
     dark background); this darkens a colored fill so white text stays legible on
-    it. Both build on the shared :func:`_wcag_contrast` primitive. The default
+    it. Both build on the shared :func:`wcag_contrast` primitive. The default
     ``min_ratio`` of 3.0 is the WCAG AA threshold for large text (the year digits
     are large), so vivid brand colors are darkened only when genuinely too light.
     """
-    if _wcag_contrast(255, 255, 255, bg=color) >= min_ratio:
+    if wcag_contrast(255, 255, 255, bg=color) >= min_ratio:
         return color
     h, s, v = rgb_to_hsv(*[c / 255 for c in color])
     ci = color
@@ -268,7 +268,7 @@ def _darken_for_white_text(
         v = max(v - 0.03, 0.0)
         nr, ng, nb = hsv_to_rgb(h, s, v)
         ci = (int(nr * 255), int(ng * 255), int(nb * 255))
-        if _wcag_contrast(255, 255, 255, bg=ci) >= min_ratio:
+        if wcag_contrast(255, 255, 255, bg=ci) >= min_ratio:
             return ci
     return ci
 
@@ -1201,9 +1201,10 @@ def generate_album_poster(
 # --- Edition poster (Kodi add-on) ---
 
 # Bump whenever the edition poster's composition changes, so existing ones re-render.
-EDITION_POSTER_VERSION = 1
+EDITION_POSTER_VERSION = 2
 
 _EDITION_PHOTO_H = 900
+_EDITION_PHOTO_BLUR = 47
 _EDITION_LOGO_MAX = 480
 
 
@@ -1235,7 +1236,11 @@ def _decode_edition_image(data: bytes | None, edition: str) -> Image.Image | Non
 
 
 def _edition_photo_background(photo: Image.Image) -> Image.Image:
-    """Photo on top, fading into its own dark blur."""
+    """Blurred photo on top, fading into its own dark blur.
+
+    A sharp photo would make the edition look like the one set it comes from, and any
+    text in it would be cut off or run into the name.
+    """
     rgb = photo.convert("RGB")
     lanczos = Image.Resampling.LANCZOS
     blurred = ImageOps.fit(rgb, (POSTER_W, POSTER_H), lanczos).filter(
@@ -1246,11 +1251,10 @@ def _edition_photo_background(photo: Image.Image) -> Image.Image:
     fade_start = int(_EDITION_PHOTO_H * 0.60)
     fade = np.linspace(255, 0, _EDITION_PHOTO_H - fade_start)
     mask[fade_start:] = fade.astype(np.uint8)[:, None]
-    bg.paste(
-        ImageOps.fit(rgb, (POSTER_W, _EDITION_PHOTO_H), lanczos),
-        (0, 0),
-        Image.fromarray(mask),
+    top = ImageOps.fit(rgb, (POSTER_W, _EDITION_PHOTO_H), lanczos).filter(
+        ImageFilter.GaussianBlur(radius=_EDITION_PHOTO_BLUR)
     )
+    bg.paste(top, (0, 0), Image.fromarray(mask))
     return _darken_down(bg, 0.30, 190)
 
 
@@ -1278,7 +1282,7 @@ def generate_edition_poster(
     """Generate the portrait poster of one festival edition.
 
     A logo sits on a gradient in the festival's color. Without a (readable) logo a
-    set photo fills the top; without either the gradient stands alone.
+    blurred set photo fills the top; without either the gradient stands alone.
 
     Args:
         output_path: Where to save the poster (JPEG)

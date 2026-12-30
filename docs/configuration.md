@@ -309,7 +309,7 @@ Connection settings for refreshing the Kodi library automatically after `enrich`
 | `port` | Kodi JSON-RPC port (default: `8080`) |
 | `username` | Kodi username (default: `"kodi"`) |
 | `password` | Kodi password |
-| `addon_files` | Set to `true` to write the files the CrateDigger add-on for Kodi uses, see [festival edition posters](kodi-integration.md#festival-edition-posters). Works without `enabled` (default: `false`) |
+| `addon_files` | Set to `true` to write the files the CrateDigger add-on for Kodi uses, see [festival edition posters](kodi-integration.md#festival-edition-posters) and [the add-on index](kodi-integration.md#index-for-the-kodi-add-on). Works without `enabled` (default: `false`) |
 
 The connection settings can also be set via environment variables: `KODI_HOST`, `KODI_PORT`, `KODI_USERNAME`, `KODI_PASSWORD`.
 

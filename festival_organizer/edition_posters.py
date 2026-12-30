@@ -19,7 +19,7 @@ import logging
 import re
 import uuid
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -50,6 +50,20 @@ class EditionPosterResult:
     posters: dict[str, Path] = field(default_factory=dict)
 
 
+def edition_key(mf: MediaFile, config: Config) -> str:
+    """The album name that identifies the set's festival edition, "" without one."""
+    if mf.content_type != "festival_set":
+        return ""
+    album = festival_album(mf, config)[1]
+    # A bare year names no event.
+    return album if album != mf.year else ""
+
+
+def edition_name(mf: MediaFile, album: str) -> str:
+    """The edition's name as shown, without the year."""
+    return album.removesuffix(f" {mf.year}") if mf.year else album
+
+
 def _pick_photo(sets: list[tuple[Path, MediaFile]]) -> Path | None:
     """Thumb of a main stage set, else of the earliest; stable as sets are added."""
 
@@ -76,7 +90,7 @@ def _file_name(album: str, inputs: list[str]) -> str:
     return f"{slug[:80].strip('-') or 'edition'}-{digest}.jpg"
 
 
-def _remove_unused(folder: Path, wanted: set[str]) -> None:
+def remove_unused(folder: Path, wanted: set[str]) -> None:
     """Delete posters that were already unused in the previous run.
 
     Waiting one run keeps the images that a Kodi box still showing the previous list
@@ -129,7 +143,7 @@ def _write_poster(
     mf = sets[0][1]
     place_name = festival_album(mf, config)[0]
     year = mf.year
-    name = album.removesuffix(f" {year}") if year else album
+    name = edition_name(mf, album)
     logo_path = None
     color = None
     # Without a place name, mf.place is the artist, whose art is not the event's.
@@ -182,12 +196,16 @@ def write_edition_posters(
     library_root: Path,
     force: bool = False,
     complete: bool = True,
+    publish: Callable[[dict[str, Path]], bool] | None = None,
 ) -> EditionPosterResult:
     """Bring the edition posters in line with the library.
 
     ``media_files`` must cover the whole library: editions missing from it count as
     removed. An empty library is taken for an unreachable one and changes nothing. With
     ``complete`` False the scan missed files, so no poster is treated as unused.
+
+    ``publish`` gets the posters before unused ones are removed. False means that what
+    it wrote earlier still counts, posters included, so nothing is removed.
     """
     editions: dict[str, list[tuple[Path, MediaFile]]] = defaultdict(list)
     seen_any = False
@@ -197,11 +215,7 @@ def write_edition_posters(
             # Its edition is a guess from the file name, or missing altogether.
             complete = False
             continue
-        if mf.content_type != "festival_set":
-            continue
-        _place_name, album = festival_album(mf, config)
-        # A bare year names no event.
-        if album and album != mf.year:
+        if album := edition_key(mf, config):
             editions[album].append((path, mf))
 
     result = EditionPosterResult()
@@ -220,9 +234,11 @@ def write_edition_posters(
         else:
             result.current += 1
 
+    if publish and not publish(result.posters):
+        complete = False
     # After a failure the old poster of that edition may be the only one there is.
     if complete and seen_any and not result.failed:
-        _remove_unused(
+        remove_unused(
             library_root / OUTPUT_SUBDIR, {p.name for p in result.posters.values()}
         )
     return result

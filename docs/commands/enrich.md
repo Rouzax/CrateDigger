@@ -116,10 +116,12 @@ Both the per-video poster and the folder poster fall back to a color gradient if
 background image is available, so every recording and every folder gets a poster regardless
 of whether a thumbnail exists. Use `--regenerate` to rebuild existing posters.
 
-When `addon_files` is on in the `[kodi]` settings, this step also makes one poster per
-festival edition and reports them on a line such as
-`Edition posters: 2 drawn, 47 up to date`. See
-[festival edition posters](../kodi-integration.md#festival-edition-posters).
+When `addon_files` is on in the `[kodi]` settings, every `enrich` run ends by making one
+poster per festival edition and an index of the library for the Kodi add-on, also with
+`--only`. It reports them on lines such as `Edition posters: 2 drawn, 47 up to date` and
+`Kodi add-on index: 202 sets`. See
+[festival edition posters](../kodi-integration.md#festival-edition-posters) and
+[index for the Kodi add-on](../kodi-integration.md#index-for-the-kodi-add-on).
 
 ### cover: embedded MKV cover attachment
 
@@ -255,7 +257,8 @@ For each video, `enrich` may create or update:
 | `{name}-poster.jpg` | `posters` |
 | `{name}.nfo` | `nfo` |
 | `folder.jpg` | `posters` (one per folder; generated even without a thumbnail, using gradient fallback) |
-| `.cratedigger/kodi/festivals/*.jpg` in the library | `posters`, only with `[kodi] addon_files` on (one per festival edition) |
+| `.cratedigger/kodi/festivals/*.jpg` in the library | every run, only with `[kodi] addon_files` on (one per festival edition) |
+| `.cratedigger/kodi/index.json`, `image-hashes.json`, `backgrounds/*.jpg` and `artists/*.jpg` in the library | every run, only with `[kodi] addon_files` on |
 | `cover.jpg` attachment inside the MKV | `cover` (portrait set poster) |
 | `cover_land.<ext>` attachment inside the MKV | `cover` (original landscape thumbnail, preserved) |
 

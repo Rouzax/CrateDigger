@@ -1,5 +1,6 @@
 """Festival edition posters for the Kodi add-on."""
 
+import json
 import logging
 from pathlib import Path
 
@@ -7,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from festival_organizer import edition_posters
+from festival_organizer import edition_posters, kodi_index
 from festival_organizer.config import Config
 from festival_organizer.edition_posters import OUTPUT_SUBDIR, write_edition_posters
 from festival_organizer.models import festival_album
@@ -95,6 +96,21 @@ def test_photo_comes_from_main_stage_then_earliest_date(tmp_path, config):
     with Image.open(poster) as im:
         r, g, b = im.convert("RGB").getpixel((500, 100))
     assert r > 150 and g < 60 and b < 60
+
+
+def test_photo_is_blurred_beyond_recognition(tmp_path):
+    """A sharp photo makes the edition look like one set, and text in it gets cut off."""
+    stripes = np.zeros((720, 1280, 3), np.uint8)
+    stripes[:, np.arange(1280) // 40 % 2 == 0] = 255
+    photo = tmp_path / "photo.png"
+    Image.fromarray(stripes).save(photo)
+    out = generate_edition_poster(
+        tmp_path / "p.jpg", name="Head Trip", year="2026", photo=photo.read_bytes()
+    )
+    with Image.open(out) as im:
+        row = np.asarray(im.convert("L"), int)[200, 200:800]
+    assert row.mean() > 60
+    assert row.max() - row.min() < 40
 
 
 def test_logo_replaces_photo_and_old_poster_goes_one_run_later(tmp_path, config):
@@ -351,10 +367,11 @@ def cli_library(tmp_path, monkeypatch):
     )
 
     def analyse(files, _root, _config, **_kw):
-        return [(f, sets[f]) for f in files]
+        return [(f, sets[f.resolve()]) for f in files]
 
     monkeypatch.setattr(cli, "_analyse_parallel", analyse)
     monkeypatch.setattr(cli, "run_pipeline", lambda *_a, **_k: [])
+    monkeypatch.setattr(kodi_index, "read_tracks", lambda _video: [])
 
     def run(*args, addon=True):
         cfg = lib / ".cratedigger" / "config.toml"
@@ -376,8 +393,52 @@ def test_enrich_on_one_artist_covers_the_whole_library(cli_library, capsys):
     assert "Edition posters: 2 drawn, 0 up to date" in capsys.readouterr().out
 
 
-def test_enrich_only_other_operation_skips_edition_posters(cli_library):
-    assert cli_library(str(cli_library.lib), "--only", "nfo") == (0, set())
+def test_enrich_with_only_still_updates_the_addon_files(cli_library):
+    code, posters = cli_library(str(cli_library.lib), "--only", "nfo")
+    assert (code, len(posters)) == (0, 2)
+
+
+def _index(lib: Path) -> dict:
+    return json.loads((lib / kodi_index.INDEX_FILE).read_text(encoding="utf-8"))
+
+
+def test_enrich_writes_the_index_of_the_whole_library(cli_library, capsys, monkeypatch):
+    lib = cli_library.lib
+    cli_library(str(lib / "A"))
+    index = _index(lib)
+    assert len(index["sets"]) == 2
+    assert all((lib / e["poster"]["path"]).exists() for e in index["editions"])
+    assert "Kodi add-on index: 2 sets" in capsys.readouterr().out
+    monkeypatch.chdir(lib)
+    assert cli_library(".")[0] == 0
+    assert _index(lib)["sets"] == index["sets"]
+
+
+def test_a_kept_set_keeps_its_older_poster(cli_library, monkeypatch):
+    lib = cli_library.lib
+    cli_library(str(lib))
+    _logo(lib, "Other Fest")
+
+    def read(video):
+        if video.parent.name == "B":
+            raise OSError("share gone")
+        return []
+
+    monkeypatch.setattr(kodi_index, "read_tracks", read)
+    for _ in range(3):
+        cli_library(str(lib))
+        editions = _index(lib)["editions"]
+        assert len(editions) == 2
+        assert all((lib / e["poster"]["path"]).exists() for e in editions)
+
+
+def test_posters_stay_when_the_index_cannot_be_replaced(tmp_path, config):
+    files = [_set(tmp_path, "A", color="red")]
+    old = write_edition_posters(files, config, tmp_path).posters["Head Trip 2026"]
+    _logo(tmp_path, "Head Trip")
+    for _ in range(3):
+        write_edition_posters(files, config, tmp_path, publish=lambda _posters: False)
+    assert old.exists()
 
 
 def test_enrich_survives_a_folder_it_cannot_write(cli_library, capsys):

@@ -232,25 +232,54 @@ class DjCache:
         individual members are not themselves cached (e.g. Above & Beyond).
         Keyed by slug so callers can look up via the file's album-artist slugs.
         """
-        groups: dict[str, list[str]] = {}
+        return {
+            slug: [member["name"] for member in members]
+            for slug, members in self.group_members().items()
+        }
+
+    def group_members(self) -> dict[str, list[dict[str, str]]]:
+        """As derive_group_members, with name and slug ("" when unknown) of each."""
+        groups: dict[str, list[dict[str, str]]] = {}
         # (a) directly captured members on each group entry
         for slug, entry in self._data.items():
             for member in entry.get("members", []):
-                name = member.get("name", "")
-                if name:
-                    groups.setdefault(slug, []).append(name)
+                if name := member.get("name", ""):
+                    groups.setdefault(slug, []).append(
+                        {"name": name, "slug": member.get("slug", "")}
+                    )
         # (b) reverse-derive from member_of for groups without a captured list
         name_to_slug = {e.get("name", ""): s for s, e in self._data.items()}
-        for entry in self._data.values():
+        for member_slug, entry in self._data.items():
             member_name = entry.get("name", "")
             if not member_name:
                 continue
             for group in entry.get("member_of", []):
-                group_name = group.get("name", "")
-                group_slug = group.get("slug", "") or name_to_slug.get(group_name, "")
-                if group_slug and member_name not in groups.get(group_slug, []):
-                    groups.setdefault(group_slug, []).append(member_name)
+                group_slug = group.get("slug", "") or name_to_slug.get(
+                    group.get("name", ""), ""
+                )
+                if not group_slug:
+                    continue
+                known = [
+                    m for m in groups.get(group_slug, []) if m["name"] == member_name
+                ]
+                for member in known:
+                    member["slug"] = member["slug"] or member_slug
+                if not known:
+                    groups.setdefault(group_slug, []).append(
+                        {"name": member_name, "slug": member_slug}
+                    )
         return groups
+
+    def alias_slugs(self) -> dict[str, str]:
+        """Map the slug of every known alias to the slug of the artist behind it."""
+        pairs = {
+            (alias["slug"], slug)
+            for slug, entry in self._data.items()
+            for alias in entry.get("aliases", [])
+            if alias.get("slug") and alias["slug"] != slug
+        }
+        # Two artists that each name the other as alias: neither is the main one.
+        return {a: b for a, b in sorted(pairs) if (b, a) not in pairs}
 
     def get_or_fetch_many(
         self,

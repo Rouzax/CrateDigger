@@ -141,11 +141,31 @@ addon_files = true
 The next `enrich`, or `organize --enrich`, then writes one 1000x1500 poster per edition to `.cratedigger/kodi/festivals/` inside your library. Your videos and existing posters are not changed.
 
 - **With a curated logo:** the poster shows the festival's logo, name and year. See [places: curated assets](places.md#curated-assets-logos-and-artwork) for adding one.
-- **Without a logo:** a photo from one of the edition's sets takes the logo's place. A main stage set is preferred, then the earliest one.
+- **Without a logo:** a blurred photo from one of the edition's sets fills the top, so the poster has the colors of the event but does not look like the poster of a single set. A main stage set is preferred, then the earliest one.
 
 The posters always cover the whole library, also when you run `enrich` on one folder. A poster is drawn again only when its name, logo, photo or color changed, or when you use `--regenerate`. A changed poster gets a new file name, and the old file is deleted on the next run. Nothing is deleted when CrateDigger could not read the whole library or could not make every poster. Concerts, and sets where neither a place nor a stage is known, get no edition poster.
 
-With `--only`, the posters are made when `posters` is in the list.
+With `--only`, the posters are still checked at the end of the run, so that they match the [add-on index](#index-for-the-kodi-add-on). `--regenerate` redraws them only when `posters` is in the list, or when you leave out `--only`.
+
+## Index for the Kodi add-on
+
+With `addon_files` on, every `enrich` and `organize --enrich` ends by writing `.cratedigger/kodi/index.json` inside your library. The CrateDigger add-on for Kodi reads this file instead of searching through your videos. It lists every set with its artists, edition, stage, date, artwork and tracks. A dry run writes nothing.
+
+The index always describes the whole library, also when you run `enrich` on one folder. The run ends with a line such as `Kodi add-on index: 202 sets`.
+
+- **`identify` does not write the index.** New tags, and videos you moved or deleted by hand, show up after the next `enrich`.
+- **A video that cannot be read** keeps the entry it had. A new video that cannot be read is left out until a later run. The line at the end tells you how many there were, and the log names them.
+- **When the library cannot be read completely,** for example because a network share dropped out, the old index stays and the run says `not written`.
+- **`mkvextract` is needed** for the tracks. Without it no index is written.
+
+The same run makes the pictures that only the add-on uses:
+
+- **`backgrounds/`** has a blurred version of each set's landscape image, for behind the text.
+- **`artists/`** has a poster for each artist who has no folder for all their sets, such as the second name of a back-to-back set or a member of a group. It shows the artist's photo when CrateDigger has one stored, and otherwise only the name.
+
+A picture is made again only when the image it comes from changed. The old one is deleted one run later, and only when every video could be read. The first run takes longest, because every picture is new.
+
+Next to the index, `image-hashes.json` remembers which pictures were already checked. You can delete it; the next run then takes a little longer.
 
 ## Jellyfin and Plex
 

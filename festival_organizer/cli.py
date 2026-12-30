@@ -1445,15 +1445,20 @@ def _run_command(args: types.SimpleNamespace) -> int:
             for line in summary:
                 console.print(line)
 
-    if config.kodi_addon_files and should_album_poster:
-        _run_edition_posters(
+    wrote_media_files = args.command == "enrich" or (
+        args.command == "organize"
+        and getattr(args, "enrich", False)
+        and not getattr(args, "dry_run", False)
+    )
+    if config.kodi_addon_files and wrote_media_files:
+        _write_addon_files(
             media_files,
             root,
             output,
             config,
             console,
             quiet,
-            force=force,
+            force=force and should_album_poster,
             moved=args.command == "organize",
         )
 
@@ -1525,7 +1530,7 @@ def _run_command(args: types.SimpleNamespace) -> int:
     return 0
 
 
-def _run_edition_posters(
+def _write_addon_files(
     media_files: list[tuple[Path, MediaFile]],
     root: Path,
     library_root: Path,
@@ -1536,12 +1541,15 @@ def _run_edition_posters(
     force: bool,
     moved: bool,
 ) -> None:
-    """Draw the festival edition posters for the whole library.
+    """Write the edition posters and the index for the Kodi add-on.
 
-    An edition spans many artist folders, so a run on part of the library, or one that
+    Both are about the whole library. An edition spans many artist folders, so a run on part of the library, or one that
     moved files, needs a fresh look at all of it.
     """
+    from importlib.metadata import PackageNotFoundError, version
+
     from festival_organizer.edition_posters import write_edition_posters
+    from festival_organizer.kodi_index import IndexResult, write_index
     from festival_organizer.library import find_library_root
 
     # Writing would otherwise create the marker and turn the folder into a library.
@@ -1553,19 +1561,53 @@ def _run_edition_posters(
             scan_folder(library_root, config), library_root, config
         )
     else:
-        scan_root = root
+        # The same folder can be written in two ways, such as "." and its full path.
+        media_files = [
+            (library_root / fp.relative_to(root), mf) for fp, mf in media_files
+        ]
+        scan_root = library_root
+    complete = scan_is_complete(scan_root, config, [fp for fp, _mf in media_files])
+    index = IndexResult()
+    try:
+        installed = version("cratedigger")
+    except PackageNotFoundError:
+        installed = "unknown"
+
+    def publish(posters: dict[str, Path]) -> bool:
+        nonlocal index
+        videos = [
+            (fp, mf)
+            for fp, mf in media_files
+            if fp.suffix.lower() in config.video_extensions
+        ]
+        if complete and videos:
+            index = write_index(videos, config, library_root, posters, installed)
+        # A set that was kept may still show an older edition poster.
+        return index.written and not index.kept
+
     result = write_edition_posters(
         media_files,
         config,
         library_root,
         force=force,
-        complete=scan_is_complete(scan_root, config, [fp for fp, _mf in media_files]),
+        complete=complete,
+        publish=publish,
     )
-    if not quiet:
-        line = f"Edition posters: {result.drawn} drawn, {result.current} up to date"
-        if result.failed:
-            line += f", {result.failed} failed (see the log)"
-        console.print(line)
+    if quiet:
+        return
+    line = f"Edition posters: {result.drawn} drawn, {result.current} up to date"
+    if result.failed:
+        line += f", {result.failed} failed (see the log)"
+    console.print(line)
+    if index.written:
+        line = f"Kodi add-on index: {index.sets} sets"
+        if index.kept:
+            line += f", {len(index.kept)} unreadable and kept as they were"
+        if index.left_out:
+            line += f", {len(index.left_out)} unreadable and left out"
+        console.print(line + (" (see the log)" if index.kept or index.left_out else ""))
+    else:
+        console.print("[yellow]Kodi add-on index: not written (see the log)[/yellow]")
 
 
 def _run_kodi_sync(

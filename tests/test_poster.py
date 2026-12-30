@@ -19,7 +19,6 @@ from festival_organizer.poster import (
     _make_year_badge,
     _neutral_base_from_luminance,
     _resolve_artist_lines,
-    _wcag_contrast,
     _word_wrap_lines,
     auto_fit,
     format_date_display,
@@ -27,6 +26,7 @@ from festival_organizer.poster import (
     generate_set_poster,
     get_accent_color,
     split_artist,
+    wcag_contrast,
 )
 
 # --- split_artist tests ---
@@ -866,10 +866,10 @@ def test_generate_album_poster_year_badge_smoke(tmp_path):
 def test_darken_for_white_text_darkens_light_color():
     light = (245, 215, 110)
     assert (
-        _wcag_contrast(255, 255, 255, bg=light) < 3.0
+        wcag_contrast(255, 255, 255, bg=light) < 3.0
     )  # precondition: too light for white
     out = _darken_for_white_text(light)
-    assert _wcag_contrast(255, 255, 255, bg=out) >= 3.0
+    assert wcag_contrast(255, 255, 255, bg=out) >= 3.0
 
 
 def test_darken_for_white_text_keeps_dark_color():
