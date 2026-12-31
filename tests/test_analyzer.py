@@ -1,6 +1,8 @@
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from festival_organizer.analyzer import analyse_file
 from festival_organizer.config import Config
 from festival_organizer.models import MediaFile
@@ -984,3 +986,54 @@ def test_analyse_identified_file_derives_weekend_set_title_from_title_tag():
         )
     assert mf.metadata_source == "1001tracklists"
     assert mf.set_title == "WE2"
+
+
+@pytest.mark.parametrize(
+    ("location", "stage_tag", "place", "stage"),
+    [
+        ("Mainstage, TRNSMT Festival", "", "TRNSMT Festival", "Mainstage"),
+        ("Main Stage, Some Park, Leeds", "", "Some Park, Leeds", "Main Stage"),
+        ("Freedom Stage, Some Festival", "", "Some Festival", "Freedom Stage"),
+        # No stage in front of the comma: venues, clubs and event names.
+        ("Backstage, Munich", "", "Backstage, Munich", ""),
+        ("The Stage, Leeds", "", "The Stage, Leeds", ""),
+        ("Stackt Market, Toronto", "", "Stackt Market, Toronto", ""),
+        ("Mainstage", "", "Mainstage", ""),
+        ("Mainstage, ", "", "Mainstage, ", ""),
+        # A stage tag of its own is authoritative, so the text stays whole.
+        ("Mainstage, Some Festival", "Dome", "Mainstage, Some Festival", "Dome"),
+    ],
+)
+def test_stage_in_front_of_a_free_text_location(location, stage_tag, place, stage):
+    meta = {
+        "tracklists_title": f"Some DJ @ {location}, United Kingdom 2026-06-20",
+        "tracklists_artists": "Some DJ",
+        "tracklists_date": "2026-06-20",
+        "tracklists_location": location,
+        "tracklists_stage": stage_tag,
+    }
+    with patch("festival_organizer.analyzer.extract_metadata", return_value=meta):
+        mf = analyse_file(Path("/lib/set.mkv"), Path("/lib"), CFG)
+    assert (mf.location, mf.stage) == (place, stage)
+
+
+def test_location_known_as_a_whole_keeps_its_stage():
+    """An alias for the complete text keeps matching."""
+    config = Config(TEST_CONFIG)
+    text = "Mainstage, Some Festival"
+    with (
+        patch.object(
+            config,
+            "resolve_place_alias",
+            side_effect=lambda n: {text: "Mine"}.get(n, n),
+        ),
+        patch(
+            "festival_organizer.analyzer.extract_metadata",
+            return_value={
+                "tracklists_title": f"Some DJ @ {text} 2026-06-20",
+                "tracklists_location": text,
+            },
+        ),
+    ):
+        mf = analyse_file(Path("/lib/set.mkv"), Path("/lib"), config)
+    assert (mf.location, mf.stage, mf.place) == (text, "", "Mine")

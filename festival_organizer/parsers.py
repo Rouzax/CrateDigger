@@ -272,6 +272,9 @@ def _is_known_place(name: str, known: set[str]) -> bool:
     return any(_festival_in_text(f, name) for f in known)
 
 
+_STAGE_NAME = re.compile(r"mainstage|(?!the\s+stage$).+\sstage", re.IGNORECASE)
+
+
 def _split_trailing_stage(text: str) -> tuple[str, str]:
     """Split a trailing ``[stage]`` off a name. Returns ``(core, stage)``.
 
@@ -282,6 +285,20 @@ def _split_trailing_stage(text: str) -> tuple[str, str]:
     m = re.search(r"\s*\[([^\]]*)\]\s*$", text)
     if m:
         return text[: m.start()].strip(), m.group(1).strip()
+    return text, ""
+
+
+def split_leading_stage(text: str) -> tuple[str, str]:
+    """Split a stage off the front of a free-text place. Returns ``(place, stage)``.
+
+    ``"Mainstage, TRNSMT Festival"`` -> ``("TRNSMT Festival", "Mainstage")``.
+    Only a name that ends in the word "stage" counts, so venues such as
+    "Backstage, Munich" and "The Stage, Leeds" stay whole.
+    """
+    head, _, rest = text.partition(",")
+    head, rest = head.strip(), rest.strip()
+    if rest and _STAGE_NAME.fullmatch(head):
+        return rest, head
     return text, ""
 
 

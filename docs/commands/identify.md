@@ -297,7 +297,9 @@ preference:
 2. **A free-text location from the page title.** When no linked location source is
    present, CrateDigger falls back to the plain-text venue and city pulled from the page
    heading, for example "Alexandra Palace London" on a Fred again.. set. This value is
-   written to `CRATEDIGGER_1001TL_LOCATION`.
+   written to `CRATEDIGGER_1001TL_LOCATION` as the page has it. A stage in front of it
+   ("Mainstage, TRNSMT Festival") is separated when the tag is read; see
+   [how location data affects routing](../tracklists.md#how-venue-and-location-data-affects-routing).
 
 Only one of these paths is used at a time. If the page carries a linked festival, venue,
 conference, or radio source, the free-text `CRATEDIGGER_1001TL_LOCATION` is not written.

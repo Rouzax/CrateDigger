@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A set whose tracklist has no linked festival but reads "Mainstage, TRNSMT Festival" now belongs to TRNSMT Festival, with Mainstage as its stage. It used to become a festival called "Mainstage, TRNSMT Festival", with "MAINSTAGE" in large letters on its posters. The next `enrich` updates the `.nfo`, the posters, and the description and cover inside those videos; `organize` gives the file its new name, such as `TRNSMT Festival [Mainstage]`.
+
 ## [0.43.0] - 2026-12-31
 
 ### Added

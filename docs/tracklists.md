@@ -80,6 +80,8 @@ When 1001Tracklists has a linked festival for a set, CrateDigger uses that as th
 3. **Location** (plain-text location from the page heading, if present)
 4. **Artist** (last resort when none of the above is available)
 
+A plain-text location can start with the stage, as in "Mainstage, TRNSMT Festival". CrateDigger then uses "Mainstage" as the stage and "TRNSMT Festival" as the place, so the set is grouped with the festival. This only happens when the part before the first comma is "Mainstage" or ends in the word "Stage"; a venue such as "Backstage, Munich" stays whole. If the complete text is a name or alias in your `places.json`, that entry is used instead.
+
 The venue and location data that 1001Tracklists provides feeds directly into your `places.json` registry. If the venue name matches a canonical name or alias in `places.json`, CrateDigger uses the canonical name for folder and file naming. If it does not match, it uses the raw text from the tracklist page.
 
 Adding a `places.json` entry for a venue is all it takes to bring it into the same alias-resolution pipeline as festivals. A set recorded at a club with no `places.json` entry uses the raw venue name or falls through to the artist folder. A set with no linked venue and no plain-text location always routes by artist. This is the intended behavior when 1001Tracklists has no location data to provide.

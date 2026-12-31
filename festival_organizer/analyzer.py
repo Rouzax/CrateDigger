@@ -17,6 +17,7 @@ from festival_organizer.normalization import normalise_name, normalize_genre
 from festival_organizer.parsers import (
     parse_filename,
     parse_parent_dirs,
+    split_leading_stage,
     weekend_set_title,
 )
 
@@ -112,7 +113,18 @@ def analyse_file(filepath: Path, root: Path, config: Config) -> MediaFile:
     if meta.get("tracklists_venue"):
         info["venue"] = meta["tracklists_venue"]
     if meta.get("tracklists_location"):
-        info["location"] = meta["tracklists_location"]
+        location = meta["tracklists_location"]
+        # Without a linked festival the page heading is one text, stage first.
+        # An alias for that whole text, or a stage tag, takes precedence.
+        if (
+            not meta.get("tracklists_stage")
+            and config.resolve_place_alias(location) == location
+            and location not in config.known_places
+        ):
+            location, stage = split_leading_stage(location)
+            if stage:
+                info["stage"] = stage
+        info["location"] = location
     # Layer 5: Direct 1001TL festival tag (written by chapters command from
     # source cache). Authoritative for festival + edition.
     if meta.get("tracklists_festival"):
