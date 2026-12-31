@@ -1558,7 +1558,8 @@ prevents all cached items from expiring at the same time on large libraries.</p>
 </ul>
 <p>Folder posters carry an embedded stamp and regenerate when their content changes, including
 after a layout change (for example switching <code>place_nested</code> to <code>artist_nested</code>), not only
-when the file is missing.</p>
+when the file is missing. A festival folder without a logo keeps the photo it has when you
+add more sets; <code>--regenerate</code> picks one again, main stage sets first, then the first by file name.</p>
 <p>The background image used for each poster depends on the folder type:</p>
 <table>
 <thead>
@@ -1574,7 +1575,7 @@ when the file is missing.</p>
 </tr>
 <tr>
 <td>Festival folder</td>
-<td>Your own festival logo, then the one from the <a href="../../configuration/#logo-collection">logo collection</a>, then gradient</td>
+<td>Your own festival logo, then the one from the <a href="../../configuration/#logo-collection">logo collection</a>, then a blurred photo from one of the sets in the folder, then gradient</td>
 </tr>
 <tr>
 <td>Year folder</td>
@@ -1589,8 +1590,8 @@ metadata. Curated festival logos can be added to improve festival folder posters
 background image is available, so every recording and every folder gets a poster regardless
 of whether a thumbnail exists. Use <code>--regenerate</code> to rebuild existing posters.</p>
 <p>When <code>addon_files</code> is on in the <code>[kodi]</code> settings, every <code>enrich</code> run ends by making one
-poster per festival edition and an index of the library for the Kodi add-on, also with
-<code>--only</code>. It reports them on lines such as <code>Edition posters: 2 drawn, 47 up to date</code> and
+poster per festival, one per edition, and an index of the library for the Kodi add-on, also with
+<code>--only</code>. It reports them on lines such as <code>Festival posters: 2 drawn, 85 up to date</code> and
 <code>Kodi add-on index: 202 sets</code>. See
 <a href="../../kodi-integration/#festival-edition-posters">festival edition posters</a> and
 <a href="../../kodi-integration/#index-for-the-kodi-add-on">index for the Kodi add-on</a>.</p>
@@ -1716,7 +1717,7 @@ An entry in that file fixes the ID everywhere, per-chapter and album-level alike
 </tr>
 <tr>
 <td><code>.cratedigger/kodi/festivals/*.jpg</code> in the library</td>
-<td>every run, only with <code>[kodi] addon_files</code> on (one per festival edition)</td>
+<td>every run, only with <code>[kodi] addon_files</code> on (one per festival and one per edition)</td>
 </tr>
 <tr>
 <td><code>.cratedigger/kodi/index.json</code>, <code>image-hashes.json</code>, <code>backgrounds/*.jpg</code> and <code>artists/*.jpg</code> in the library</td>
@@ -1793,9 +1794,8 @@ do not need <code>--regenerate</code> for that. Updated artist names, genres, st
 other tracklist fields are picked up from the newly embedded tags.</p>
 <h2 id="optional-curated-festival-logos">Optional: curated festival logos<a class="headerlink" href="#optional-curated-festival-logos" title="Permanent link">&para;</a></h2>
 <p>Festival folder posters use your own logo if there is one, then the logo from CrateDigger's
-<a href="../../configuration/#logo-collection">public collection</a>, and otherwise a color
-gradient if not. Adding a logo for a festival upgrades its folder poster from a plain
-gradient to a logo-based design. You can add logos at any time and then re-run to rebuild:</p>
+<a href="../../configuration/#logo-collection">public collection</a>, and otherwise a blurred
+photo from one of the sets. Adding a logo for a festival replaces that photo. You can add logos at any time and then re-run to rebuild:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>cratedigger<span class="w"> </span>enrich<span class="w"> </span>~/Music/Library/<span class="w"> </span>--only<span class="w"> </span>posters<span class="w"> </span>--regenerate
 </span></code></pre></div>
 <p>Use <a href="../audit-logos/"><code>audit-logos</code></a> to see which festivals in your library have logos

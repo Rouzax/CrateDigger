@@ -1889,7 +1889,7 @@
 </tr>
 </tbody>
 </table>
-<p><code>place_background_priority</code> controls background selection for festival sets routed by a named place (festival, club, or venue). When the set has no linked place, the <code>artist_background_priority</code> chain is used instead, so the poster comes out as a proper artist poster rather than a plain gradient.</p>
+<p><code>place_background_priority</code> controls background selection for festival sets routed by a named place (festival, club, or venue). When the set has no linked place, the <code>artist_background_priority</code> chain is used instead, so the poster comes out as a proper artist poster rather than a plain gradient. An image from another source than <code>curated_logo</code> is shown blurred on a place poster. When the list gives no image, a blurred photo from one of the sets is used, and the gradient only when there is no photo either.</p>
 <p><strong>Removed key:</strong> <code>festival_background_priority</code> was replaced by <code>place_background_priority</code> in 0.15.0 and is no longer read. Setting it is a silent no-op: the value is not copied into <code>place_background_priority</code> and no warning is logged, so rename the key in your <code>config.toml</code>.</p>
 <h3 id="tracklists">Tracklists<a class="headerlink" href="#tracklists" title="Permanent link">&para;</a></h3>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">[tracklists]</span>
