@@ -18,7 +18,11 @@ from festival_organizer.config import load_config
 from festival_organizer.library import cleanup_empty_dirs
 from festival_organizer.models import MediaFile
 from festival_organizer.operations import AlbumPosterOperation
-from festival_organizer.poster import FOLDER_POSTER_VERSION, read_poster_stamp
+from festival_organizer.poster import (
+    FESTIVAL_POSTER_VERSION,
+    FOLDER_POSTER_VERSION,
+    read_poster_stamp,
+)
 from festival_organizer.templates import render_filename, render_folder
 
 FIX = Path(__file__).parent / "fixtures" / "folder_posters"
@@ -28,6 +32,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 _STAMP_HEAD = f"CDFOLDER{FOLDER_POSTER_VERSION}"
+_FESTIVAL_HEAD = f"{_STAMP_HEAD}-{FESTIVAL_POSTER_VERSION}"
 
 
 def _config():
@@ -85,11 +90,11 @@ def test_place_nested_all_levels_and_edition(tmp_path):
     for fj in jpgs:
         with Image.open(fj) as img:
             assert img.size == (1000, 1500)
-        assert _stamp(fj)[0] == _STAMP_HEAD
+        assert _stamp(fj)[0] in (_STAMP_HEAD, _FESTIVAL_HEAD)
 
     # place_nested {place}{ edition}/{year}/{artist}: typed per depth.
     assert _stamp(lib / "EDC Las Vegas" / "folder.jpg")[:5] == [
-        _STAMP_HEAD,
+        _FESTIVAL_HEAD,
         "festival",
         "EDC Las Vegas",
         "",
@@ -112,7 +117,7 @@ def test_place_nested_all_levels_and_edition(tmp_path):
 
     # Edition set: place resolves to Tomorrowland + Winter; the year folder carries it.
     assert _stamp(lib / "Tomorrowland Winter" / "folder.jpg")[:5] == [
-        _STAMP_HEAD,
+        _FESTIVAL_HEAD,
         "festival",
         "Tomorrowland",
         "",
@@ -161,7 +166,7 @@ def test_layout_change_place_to_artist_regenerates(tmp_path):
         "AFROJACK",
     ]
     assert _stamp(lib / "AFROJACK" / "EDC Las Vegas" / "folder.jpg")[:3] == [
-        _STAMP_HEAD,
+        _FESTIVAL_HEAD,
         "festival",
         "EDC Las Vegas",
     ]

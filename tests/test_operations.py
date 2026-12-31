@@ -1098,9 +1098,9 @@ def test_album_poster_hero_text_uses_mf_place(tmp_path):
         place_kind="venue",
         year="2024",
     )
-    with patch("festival_organizer.poster.generate_album_poster") as gen:
+    with patch("festival_organizer.poster.generate_edition_poster") as gen:
         op.execute(video, mf)
-    assert gen.call_args.kwargs["festival"] == "Alexandra Palace"
+    assert gen.call_args.kwargs["name"] == "Alexandra Palace"
 
 
 def test_album_poster_color_lookup_uses_canonical_place(tmp_path):
@@ -1126,13 +1126,13 @@ def test_album_poster_color_lookup_uses_canonical_place(tmp_path):
         place_kind="festival",
         year="2024",
     )
-    with patch("festival_organizer.poster.generate_album_poster") as gen:
+    with patch("festival_organizer.poster.generate_edition_poster") as gen:
         with patch(
             "festival_organizer.poster._hex_to_rgb", return_value=(0x9B, 0x1B, 0x5A)
         ) as hexer:
             op.execute(video, mf)
     hexer.assert_called_with("#9B1B5A")
-    assert gen.call_args.kwargs["override_color"] == (0x9B, 0x1B, 0x5A)
+    assert gen.call_args.kwargs["brand_color"] == (0x9B, 0x1B, 0x5A)
 
 
 def test_set_poster_subline_skipped_when_venue_is_place(tmp_path):
@@ -1203,31 +1203,89 @@ def test_album_poster_execute_uses_layout_based_type(tmp_path):
         assert kwargs.get("hero_text") == "Tiësto"
 
 
-def test_album_poster_execute_festival_layout_no_hero_text(tmp_path):
-    """Festival layout poster should NOT have hero_text (artist name)."""
-    from festival_organizer.config import DEFAULT_CONFIG, Config
-
+def _festival_folder(tmp_path):
+    """A festival folder with two sets, and what draws its poster."""
     config = Config(DEFAULT_CONFIG)
     config._data["default_layout"] = "place_flat"
-    lib = tmp_path / "lib"
-    (lib / ".cratedigger").mkdir(parents=True)
-
-    folder = lib / "Tomorrowland"
+    config._data["place_config"] = {"Tomorrowland": {"editions": {"Winter": {}}}}
+    folder = tmp_path / "Tomorrowland Winter"
     folder.mkdir()
-    (folder / "2024 - Tomorrowland - Tiësto.mkv").write_bytes(b"")
-    (folder / "2024 - Tomorrowland - Tiësto-thumb.jpg").write_bytes(b"\xff\xd8")
-    video = folder / "2024 - Tomorrowland - Tiësto.mkv"
+    for name, color in (("2024 - A", "blue"), ("2025 - B - Mainstage", "red")):
+        (folder / f"{name}.mkv").write_bytes(b"")
+        Image.new("RGB", (320, 180), color).save(folder / f"{name}-thumb.jpg")
+    mf = _make_mf(place="Tomorrowland", place_kind="festival", edition="Winter")
+    op = AlbumPosterOperation(config=config, library_root=tmp_path)
+    return op, folder / "2024 - A.mkv", mf
 
-    op = AlbumPosterOperation(config=config, library_root=lib, force=True)
-    mf = _make_mf(artist="Tiësto", festival="Tomorrowland", year="2024")
 
-    with patch("festival_organizer.poster.generate_album_poster") as mock_gen:
-        op.execute(video, mf)
-        call_kwargs = mock_gen.call_args
-        assert call_kwargs is not None
-        _, kwargs = call_kwargs
-        # Festival poster should not have artist as hero_text
-        assert kwargs.get("hero_text") is None
+def test_festival_folder_poster_shows_the_name_and_a_main_stage_photo(tmp_path):
+    op, video, mf = _festival_folder(tmp_path)
+    with patch(
+        "festival_organizer.poster.generate_edition_poster",
+        side_effect=_stub_generate_album_poster,
+    ) as gen:
+        assert op.execute(video, mf).status == "done"
+    kwargs = gen.call_args.kwargs
+    assert (kwargs["name"], kwargs["year"]) == ("Tomorrowland Winter", "")
+    assert kwargs["logo"] is None
+    photo = video.with_name("2025 - B - Mainstage-thumb.jpg")
+    assert kwargs["photo"] == photo.read_bytes()
+
+
+def test_festival_folder_poster_uses_the_logo_instead_of_a_photo(tmp_path):
+    op, video, mf = _festival_folder(tmp_path)
+    logo = tmp_path / "logo.png"
+    logo.write_bytes(b"logo")
+    with (
+        patch.object(op, "_find_curated_logo", return_value=logo),
+        patch(
+            "festival_organizer.poster.generate_edition_poster",
+            side_effect=_stub_generate_album_poster,
+        ) as gen,
+    ):
+        assert op.execute(video, mf).status == "done"
+    kwargs = gen.call_args.kwargs
+    assert (kwargs["logo"], kwargs["photo"]) == (b"logo", None)
+
+
+def test_festival_folder_poster_is_redrawn_only_when_needed(tmp_path, monkeypatch):
+    from festival_organizer import poster as poster_mod
+
+    op, video, mf = _festival_folder(tmp_path)
+
+    def needed():
+        # The operation remembers finished folders for the rest of its run.
+        op._completed_folders.clear()
+        return op.is_needed(video, mf)
+
+    assert op.execute(video, mf).status == "done"
+    assert not needed()
+    Image.new("RGB", (320, 180), "green").save(video.with_name("2023 - C-thumb.jpg"))
+    assert not needed(), "one more set"
+    for thumb in video.parent.glob("*-thumb.jpg"):
+        thumb.unlink()
+    assert needed(), "from a photo to none"
+    assert op.execute(video, mf).status == "done"
+    assert not needed()
+    monkeypatch.setattr(poster_mod, "FESTIVAL_POSTER_VERSION", "next")
+    assert needed(), "a new design"
+
+
+def test_a_new_festival_design_leaves_other_folder_posters_alone(monkeypatch):
+    from festival_organizer import poster as poster_mod
+
+    def stamps():
+        return [
+            poster_mod.build_folder_stamp(
+                poster_type=kind, name="N", year="", edition=""
+            )
+            for kind in ("artist", "year", "festival")
+        ]
+
+    before = stamps()
+    monkeypatch.setattr(poster_mod, "FESTIVAL_POSTER_VERSION", "next")
+    after = stamps()
+    assert after[:2] == before[:2] and after[2] != before[2]
 
 
 def test_album_poster_warms_caches_for_unused_sources(tmp_path):

@@ -187,7 +187,7 @@ Priority chains for poster background image selection. CrateDigger tries each so
 | `curated_logo` | Your own logo for the place (see [audit-logos](commands/audit-logos.md)), or else one from the [logo collection](#logo-collection) |
 | `gradient` | Color gradient generated from metadata (always available) |
 
-`place_background_priority` controls background selection for festival sets routed by a named place (festival, club, or venue). When the set has no linked place, the `artist_background_priority` chain is used instead, so the poster comes out as a proper artist poster rather than a plain gradient.
+`place_background_priority` controls background selection for festival sets routed by a named place (festival, club, or venue). When the set has no linked place, the `artist_background_priority` chain is used instead, so the poster comes out as a proper artist poster rather than a plain gradient. An image from another source than `curated_logo` is shown blurred on a place poster. When the list gives no image, a blurred photo from one of the sets is used, and the gradient only when there is no photo either.
 
 **Removed key:** `festival_background_priority` was replaced by `place_background_priority` in 0.15.0 and is no longer read. Setting it is a silent no-op: the value is not copied into `place_background_priority` and no warning is logged, so rename the key in your `config.toml`.
 

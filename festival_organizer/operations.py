@@ -637,10 +637,23 @@ class AlbumPosterOperation(Operation):
         from festival_organizer.poster import build_folder_stamp
 
         year = self._consensus_year(folder) if ptype == "year" else ""
+        bg = self._expected_bg_fingerprint(ptype, mf)
+        if ptype == "festival" and not bg and any(folder.rglob("*-thumb.jpg")):
+            # Which photo is left out, or every added set would redraw the poster.
+            bg = "photo"
         return build_folder_stamp(
-            **self._level_stamp_fields(ptype, parent, year, mf),
-            bg=self._expected_bg_fingerprint(ptype, mf),
+            **self._level_stamp_fields(ptype, parent, year, mf), bg=bg
         )
+
+    @staticmethod
+    def _festival_photo(thumbs: list[Path]) -> Path | None:
+        """Thumb of a main stage set, else the first by name, which is the earliest."""
+
+        def rank(thumb: Path) -> tuple[bool, str]:
+            main = "mainstage" in thumb.name.casefold().replace(" ", "")
+            return (not main, thumb.name)
+
+        return min(thumbs, key=rank, default=None)
 
     def _expected_bg_fingerprint(self, ptype: str, mf: MediaFile) -> str:
         """Cheap, network-free fingerprint of the background image the poster uses.
@@ -1018,7 +1031,11 @@ class AlbumPosterOperation(Operation):
         mf: MediaFile,
     ) -> None:
         """Render and stamp the folder.jpg for one folder level."""
-        from festival_organizer.poster import generate_album_poster, inject_poster_stamp
+        from festival_organizer.poster import (
+            generate_album_poster,
+            generate_edition_poster,
+            inject_poster_stamp,
+        )
 
         folder_jpg = folder / "folder.jpg"
         date_or_year = self._consensus_year(folder)
@@ -1068,17 +1085,15 @@ class AlbumPosterOperation(Operation):
         else:  # festival / place
             priority = self._get_priority_chain_for_poster_type("festival")
             bg_path, bg_source = self._resolve_background(priority, video_folder, mf)
-            generate_album_poster(
+            is_logo = bg_source == "curated_logo"
+            photo = None if is_logo else bg_path or self._festival_photo(thumb_paths)
+            generate_edition_poster(
                 output_path=folder_jpg,
-                festival=mf.place or "Unknown",
-                date_or_year=date_or_year,
-                detail=mf.stage or "",
-                edition=mf.edition or "",
-                thumb_paths=thumb_paths or None,
-                override_color=place_color,
-                background_image_path=bg_path,
-                background_source=bg_source,
-                hero_text=None,
+                name=self.config.get_place_display(mf.place, mf.edition) or "Unknown",
+                year="",
+                logo=bg_path.read_bytes() if bg_path and is_logo else None,
+                photo=photo.read_bytes() if photo else None,
+                brand_color=place_color,
             )
         inject_poster_stamp(folder_jpg, self._level_stamp(folder, ptype, parent, mf))
 

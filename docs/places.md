@@ -276,7 +276,7 @@ CrateDigger looks for logo and background artwork in a per-place directory insid
 
 Where `<canonical-name>` is the top-level key from `places.json` (for example, `Tomorrowland` or `Printworks`) and `<edition>` is the edition name when applicable (for example, `Winter` or `Las Vegas`). An edition logo lives in its own folder named after the edition display name, `Tomorrowland Winter` or `EDC Las Vegas`, alongside the canonical folder rather than nested inside it. CrateDigger looks for the edition folder first and falls back to the canonical name when it finds nothing.
 
-Place the logo file in the matching directory, and CrateDigger will use it instead of generating a gradient poster. Use a square image of 550 x 550 pixels: an image of 600 pixels or wider is treated as a photo and stretched across the poster.
+Place the logo file in the matching directory, and CrateDigger will show it on the poster. A square image of about 550 x 550 pixels works best. A larger or differently shaped image is scaled to fit in a square of 480 x 480 pixels, so nothing is cut off.
 
 For many festivals you do not need to do this: without a file of yours, CrateDigger uses the logo from its [public collection](configuration.md#logo-collection). Run [`audit-logos`](commands/audit-logos.md) to see which entries in your library have curated logos and which do not.
 

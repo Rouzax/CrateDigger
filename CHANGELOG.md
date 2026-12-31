@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- With `addon_files` on, `enrich` also makes one poster per festival without a year, and lists the festivals in the index for the Kodi add-on.
+
+### Changed
+
+- The festival edition posters have the logo in one fixed place, so that logos line up whatever the length of the names. These posters are redrawn once.
+- The `folder.jpg` of a festival, venue or location folder has the same design as those posters. Logo and name sit lower, a long name takes two lines instead of getting small, and an edition such as "Las Vegas" is part of the name. Without a logo it shows a blurred photo from one of the sets instead of a plain color. A logo of 600 pixels or wider is shown as a logo too, no longer stretched across the poster. These posters are redrawn once, at the next `enrich`; artist and year folders do not change, and neither do libraries with only artist folders.
+- `enrich` reports `Festival posters:` instead of `Edition posters:`, counting both kinds.
+
 ## [0.42.0] - 2026-12-31
 
 ### Added

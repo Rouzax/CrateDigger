@@ -285,6 +285,7 @@ def test_generate_album_poster_with_transparent_png(tmp_path):
         festival="Test Festival",
         date_or_year="2025",
         background_image_path=logo,
+        hero_text="Test",
     )
     assert output.exists()
     with Image.open(output) as result:
@@ -339,6 +340,7 @@ def test_generate_album_poster_dark_logo_uses_override(tmp_path):
         festival="Dark Fest",
         date_or_year="2025",
         background_image_path=logo,
+        hero_text="Dark",
         override_color=(100, 50, 200),
     )
     assert output.exists()
@@ -715,6 +717,7 @@ def test_generate_album_poster_brand_color_darkened(tmp_path):
         date_or_year="2025",
         override_color=(234, 0, 0),
         background_image_path=logo,
+        hero_text="AMF",
     )
     assert output.exists()
     with Image.open(output) as result:

@@ -470,6 +470,11 @@ _PARTS: tuple[tuple[str, str, Callable[[dict[str, Any]], bool]], ...] = (
         lambda e: _is_text(e.get("name")) and _is_image(e.get("poster")),
     ),
     (
+        "festivals",
+        "name",
+        lambda e: _is_image(e.get("poster")),
+    ),
+    (
         "artists",
         "slug",
         lambda e: _is_text(e.get("name")) and _is_image(e.get("poster")),
@@ -496,10 +501,12 @@ def _load_previous(file: Path) -> dict[str, dict[str, Any]]:
         logger.warning('kodi_index.previous: status=unusable error="%s"', e)
         return usable
     for part, key, valid in _PARTS:
+        if part == "festivals" and part not in index:
+            continue  # An index from before this list existed.
         entries = index.get(part)
         for entry in entries if isinstance(entries, list) else [None]:
             if isinstance(entry, dict) and _is_text(entry.get(key)) and valid(entry):
-                if part in ("editions", "artists"):
+                if part in ("editions", "festivals", "artists"):
                     entry.setdefault("poster", None)
                 if part == "sets":
                     # An older index has no picture and sound, or fewer keys of it.
@@ -540,6 +547,7 @@ def build_index(
     config: Config,
     root: Path,
     edition_posters: dict[str, Path],
+    festival_posters: dict[str, Path],
     version: str,
 ) -> tuple[dict[str, Any], IndexResult]:
     """The index for the whole library, and what could not be read for it."""
@@ -579,6 +587,13 @@ def build_index(
 
     def add_artist(slug: str, name: str) -> None:
         artists.setdefault(slug, {"slug": slug, "name": name, "poster": None})
+
+    def poster_of(part: str, key: str, now: dict[str, Path]) -> dict[str, str] | None:
+        """The poster of this run, else the previous one when it is still there."""
+        if key in now:
+            return _made(now[key], root)
+        old = previous[part].get(key, {}).get("poster")
+        return old if old and (root / old["path"]).exists() else None
 
     # All sets before any track, so tracks get the slugs that the sets settle on.
     credits_of: dict[Path, dict[str, str]] = {}
@@ -637,19 +652,11 @@ def build_index(
 
         edition = edition_key(mf, config)
         if edition and edition not in editions:
-            poster = edition_posters.get(edition)
-            image = None
-            if poster:
-                image = _made(poster, root)
-            elif edition in previous["editions"]:
-                old = previous["editions"][edition].get("poster")
-                if old and (root / old["path"]).exists():
-                    image = old
             editions[edition] = {
                 "key": edition,
                 "name": edition_name(mf, edition),
                 "year": int(mf.year) if mf.year.isdecimal() else None,
-                "poster": image,
+                "poster": poster_of("editions", edition, edition_posters),
             }
 
         pictures = {
@@ -721,6 +728,12 @@ def build_index(
         if key and key not in editions and key in previous["editions"]:
             editions[key] = previous["editions"][key]
 
+    # After the kept sets, whose editions need their festival too.
+    festivals = [
+        {"name": name, "poster": poster_of("festivals", name, festival_posters)}
+        for name in dict.fromkeys(e["name"] for e in editions.values())
+    ]
+
     for slug, artist in artists.items():
         if artist["poster"]:
             continue
@@ -752,6 +765,7 @@ def build_index(
         "cratedigger": version,
         "sets": sets,
         "editions": list(editions.values()),
+        "festivals": festivals,
         "artists": list(artists.values()),
         "groups": list(groups.values()),
     }
@@ -763,6 +777,7 @@ def write_index(
     config: Config,
     root: Path,
     edition_posters: dict[str, Path],
+    festival_posters: dict[str, Path],
     version: str,
 ) -> IndexResult:
     """Replace the index; ``written`` is False when the old one is still there.
@@ -772,7 +787,9 @@ def write_index(
     """
     result = IndexResult()
     try:
-        index, result = build_index(media_files, config, root, edition_posters, version)
+        index, result = build_index(
+            media_files, config, root, edition_posters, festival_posters, version
+        )
         if result.sets > len(result.kept):
             text = json.dumps(index, ensure_ascii=False, separators=(",", ":"))
             _replace(root / INDEX_FILE, text)

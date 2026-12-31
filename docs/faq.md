@@ -301,7 +301,7 @@ CrateDigger detects that the resolved ID has changed and writes the update autom
 
 See [Configuration: artist MBID override file](configuration.md#artist-mbid-override-file) for details.
 
-### Place folder posters show a plain gradient instead of a logo
+### Place folder posters show a blurred photo or a plain color instead of a logo
 
 The place has no logo of yours, and the [logo collection](configuration.md#logo-collection) has none either, is turned off, or could not be reached. You can [suggest a logo](https://github.com/Rouzax/CrateDigger-logos/issues/new?template=suggest-logo.yml) for the collection, or add one yourself and regenerate:
 

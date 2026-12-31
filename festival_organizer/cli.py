@@ -1556,7 +1556,10 @@ def _write_addon_files(
     """
     from importlib.metadata import PackageNotFoundError, version
 
-    from festival_organizer.edition_posters import write_edition_posters
+    from festival_organizer.edition_posters import (
+        EditionPosterResult,
+        write_edition_posters,
+    )
     from festival_organizer.kodi_index import IndexResult, write_index
     from festival_organizer.library import find_library_root
 
@@ -1581,7 +1584,7 @@ def _write_addon_files(
     except PackageNotFoundError:
         installed = "unknown"
 
-    def publish(posters: dict[str, Path]) -> bool:
+    def publish(posters: EditionPosterResult) -> bool:
         nonlocal index
         videos = [
             (fp, mf)
@@ -1589,7 +1592,14 @@ def _write_addon_files(
             if fp.suffix.lower() in config.video_extensions
         ]
         if complete and videos:
-            index = write_index(videos, config, library_root, posters, installed)
+            index = write_index(
+                videos,
+                config,
+                library_root,
+                posters.posters,
+                posters.festivals,
+                installed,
+            )
         # A set that was kept may still show an older edition poster.
         return index.written and not index.kept
 
@@ -1603,7 +1613,7 @@ def _write_addon_files(
     )
     if quiet:
         return
-    line = f"Edition posters: {result.drawn} drawn, {result.current} up to date"
+    line = f"Festival posters: {result.drawn} drawn, {result.current} up to date"
     if result.failed:
         line += f", {result.failed} failed (see the log)"
     console.print(line)

@@ -1,7 +1,8 @@
-"""Portrait posters per festival edition, for the CrateDigger add-on for Kodi.
+"""Portrait posters per festival and per edition, for the CrateDigger add-on for Kodi.
 
 An edition ("EDC Las Vegas 2026") usually spans many artist folders, so its poster has
 no folder to live in and is not a folder.jpg. It goes to the library's marker folder.
+The festival itself ("EDC Las Vegas") gets the same poster without a year.
 
 Logging:
     Logger: 'festival_organizer.edition_posters'
@@ -28,7 +29,11 @@ from festival_organizer.library import MARKER_DIR
 from festival_organizer.models import MediaFile, festival_album
 from festival_organizer.normalization import strip_diacritics
 from festival_organizer.place_art import find_curated_logo, place_brand_color
-from festival_organizer.poster import EDITION_POSTER_VERSION, generate_edition_poster
+from festival_organizer.poster import (
+    EDITION_POSTER_VERSION,
+    FESTIVAL_POSTER_VERSION,
+    generate_edition_poster,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -42,12 +47,17 @@ _OWN_FILE = re.compile(r"[a-z0-9-]+-[0-9a-f]{12}\.jpg")
 
 @dataclass
 class EditionPosterResult:
-    """Outcome of one run; ``posters`` maps the edition's album name to its file."""
+    """Outcome of one run, counting both kinds of poster.
+
+    ``posters`` maps an edition's album name to its file, ``festivals`` the name that
+    all editions of a festival share.
+    """
 
     drawn: int = 0
     current: int = 0
     failed: int = 0
     posters: dict[str, Path] = field(default_factory=dict)
+    festivals: dict[str, Path] = field(default_factory=dict)
 
 
 def edition_key(mf: MediaFile, config: Config) -> str:
@@ -134,16 +144,19 @@ def _write_poster(
     config: Config,
     library_root: Path,
     force: bool,
+    with_year: bool = True,
 ) -> tuple[Path, bool]:
     """Return the edition's poster and whether it was drawn now.
+
+    Without its year it is the poster of the festival.
 
     Raises OSError when an image or the folder cannot be accessed, so a share that
     drops out never leaves a plain poster under the name of the proper one.
     """
     mf = sets[0][1]
     place_name = festival_album(mf, config)[0]
-    year = mf.year
     name = edition_name(mf, album)
+    year = mf.year if with_year else ""
     logo_path = None
     color = None
     # Without a place name, mf.place is the artist, whose art is not the event's.
@@ -159,9 +172,9 @@ def _write_poster(
 
     folder = library_root / OUTPUT_SUBDIR
     target = folder / _file_name(
-        album,
+        album if with_year else name,
         [
-            str(EDITION_POSTER_VERSION),
+            str(EDITION_POSTER_VERSION) if year else FESTIVAL_POSTER_VERSION,
             name,
             year,
             "logo" if logo else "photo",
@@ -186,7 +199,11 @@ def _write_poster(
     finally:
         with contextlib.suppress(OSError):
             partial.unlink(missing_ok=True)
-    logger.info('edition_poster.write: edition="%s" file=%s', album, target.name)
+    logger.info(
+        'edition_poster.write: edition="%s" file=%s',
+        album if with_year else name,
+        target.name,
+    )
     return target, True
 
 
@@ -196,9 +213,11 @@ def write_edition_posters(
     library_root: Path,
     force: bool = False,
     complete: bool = True,
-    publish: Callable[[dict[str, Path]], bool] | None = None,
+    publish: Callable[[EditionPosterResult], bool] | None = None,
 ) -> EditionPosterResult:
-    """Bring the edition posters in line with the library.
+    """Bring the posters of editions and festivals in line with the library.
+
+    A festival's poster shows the logo or photo of its newest edition.
 
     ``media_files`` must cover the whole library: editions missing from it count as
     removed. An empty library is taken for an unreachable one and changes nothing. With
@@ -218,27 +237,43 @@ def write_edition_posters(
         if album := edition_key(mf, config):
             editions[album].append((path, mf))
 
+    newest: dict[str, str] = {}
+    for album in sorted(
+        editions, key=lambda album: (editions[album][0][1].year, album)
+    ):
+        newest[edition_name(editions[album][0][1], album)] = album
+
     result = EditionPosterResult()
-    for album, sets in sorted(editions.items()):
+    jobs = [(result.posters, album, album) for album in sorted(editions)]
+    jobs += [(result.festivals, name, newest[name]) for name in sorted(newest)]
+    for posters, key, album in jobs:
         try:
-            poster, drawn = _write_poster(album, sets, config, library_root, force)
+            poster, drawn = _write_poster(
+                album,
+                editions[album],
+                config,
+                library_root,
+                force,
+                with_year=posters is result.posters,
+            )
         except (OSError, ValueError) as e:
             logger.warning(
-                'edition_poster.write: status=failed edition="%s" error="%s"', album, e
+                'edition_poster.write: status=failed edition="%s" error="%s"', key, e
             )
             result.failed += 1
             continue
-        result.posters[album] = poster
+        posters[key] = poster
         if drawn:
             result.drawn += 1
         else:
             result.current += 1
 
-    if publish and not publish(result.posters):
+    if publish and not publish(result):
         complete = False
-    # After a failure the old poster of that edition may be the only one there is.
+    # After a failure the old poster may be the only one there is.
     if complete and seen_any and not result.failed:
         remove_unused(
-            library_root / OUTPUT_SUBDIR, {p.name for p in result.posters.values()}
+            library_root / OUTPUT_SUBDIR,
+            {p.name for p in (*result.posters.values(), *result.festivals.values())},
         )
     return result

@@ -81,7 +81,8 @@ The album poster layout is selected automatically based on what images are avail
 
 | Situation | Layout |
 |-----------|--------|
-| Festival folder with a curated logo | Gradient base derived from the logo's colors; logo centered; festival name below |
+| Festival folder with a curated logo | Gradient in the festival's brand color, or else the logo's colors; logo centered; festival name with its edition below |
+| Festival folder without a logo | Blurred photo from one of the sets, a main stage set if there is one, fading to dark; festival name with its edition below |
 | Artist folder with fanart.tv or DJ artwork | Background image fading to dark; artist name overlaid |
 | Year folder | Gradient in the parent's brand color with the year in a colorful rounded-square badge; parent place or artist name as the title (edition below the line for editioned places) |
 | No background image available | Color gradient from metadata; artist or festival name overlaid |
@@ -94,7 +95,7 @@ For multi-artist folders (multiple DJs sharing one directory), CrateDigger treat
 
 | Folder type | Sources tried in order |
 |-------------|----------------------|
-| Festival folder | Curated festival logo, then gradient |
+| Festival folder | Curated festival logo, then a blurred photo from one of the sets, then gradient |
 | Artist folder | DJ artwork from 1001Tracklists, then fanart.tv artist background, then gradient |
 | Year folder | Gradient + colorful year badge |
 
@@ -199,7 +200,7 @@ CrateDigger searches two locations, library-local first:
 
 Use [`audit-logos`](commands/audit-logos.md) to see which places in your library have logos and which are missing them. The command shows the suggested placement path for each missing place.
 
-When a logo is missing, the folder poster falls back to a gradient layout.
+When a logo is missing, the folder poster shows a blurred photo from one of the sets in the folder.
 
 ---
 

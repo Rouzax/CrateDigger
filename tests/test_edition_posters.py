@@ -66,7 +66,7 @@ def test_one_poster_per_edition_and_year(tmp_path, config):
     ]
     result = write_edition_posters(files, config, tmp_path)
     assert set(result.posters) == {"Head Trip 2026", "Head Trip 2025"}
-    assert (result.drawn, result.current, result.failed) == (2, 0, 0)
+    assert (result.drawn, result.current, result.failed) == (3, 0, 0)
     for poster in result.posters.values():
         assert poster.parent == tmp_path / OUTPUT_SUBDIR
         with Image.open(poster) as im:
@@ -74,14 +74,73 @@ def test_one_poster_per_edition_and_year(tmp_path, config):
     assert result.posters["Head Trip 2026"].name.startswith("head-trip-2026-")
 
 
+def test_a_festival_gets_one_poster_from_its_newest_edition(tmp_path, config):
+    files = [
+        _set(tmp_path, "A", year="2024", color="red"),
+        _set(tmp_path, "B", year="2025", color="blue"),
+        _set(tmp_path, "C", "Other Fest", color="green"),
+    ]
+    result = write_edition_posters(files, config, tmp_path)
+    assert set(result.festivals) == {"Head Trip", "Other Fest"}
+    poster = result.festivals["Head Trip"]
+    assert poster.name.startswith("head-trip-") and "2025" not in poster.name[:15]
+    with Image.open(poster) as im:
+        red, _green, blue = im.convert("RGB").getpixel((500, 200))
+    assert blue > red
+
+    # An older year changes nothing, a newer one gives the poster its photo.
+    files.append(_set(tmp_path, "D", year="2023", color="red"))
+    assert write_edition_posters(files, config, tmp_path).festivals == result.festivals
+    files.append(_set(tmp_path, "E", year="2026", color="red"))
+    after = write_edition_posters(files, config, tmp_path).festivals
+    assert after["Head Trip"] != poster
+    assert after["Other Fest"] == result.festivals["Other Fest"]
+    assert poster.exists()
+    write_edition_posters(files, config, tmp_path)
+    assert not poster.exists() and after["Head Trip"].exists()
+
+
+def test_without_a_year_the_name_sits_lower(tmp_path):
+    def lowest_text(year):
+        out = generate_edition_poster(tmp_path / "p.jpg", "Head Trip", year)
+        with Image.open(out) as im:
+            rows = np.asarray(im.convert("L")).max(axis=1) > 230
+        return int(np.flatnonzero(rows)[0])
+
+    assert lowest_text("") - lowest_text("2026") == 165
+
+
+@pytest.mark.parametrize("year", ["", "2026"])
+def test_the_logo_stays_in_place_whatever_the_name(tmp_path, year):
+    logo = _image(tmp_path / "logo.png", (0, 255, 0), (550, 550)).read_bytes()
+
+    def rows(name):
+        """First and last row of the logo, and the first row of the name."""
+        out = generate_edition_poster(
+            tmp_path / "p.jpg", name, year, logo=logo, brand_color=(90, 20, 20)
+        )
+        with Image.open(out) as im:
+            column = np.asarray(im.convert("RGB"), int)[:, 400:600]
+        green = np.flatnonzero((column[..., 1] - column[..., 0] > 150).any(axis=1))
+        white = np.flatnonzero((column.min(axis=2) > 230).any(axis=1))
+        return int(green[0]), int(green[-1]), int(white[0])
+
+    short, long = rows("AMF"), rows("Dreamstate Australia")
+    assert short[:2] == long[:2]
+    assert long[2] < short[2], "the second name has two lines"
+    very_long = rows("One Festival Name That Really Needs Three Or More Lines Here")
+    for _first, last, text in (short, long, very_long):
+        assert last < text
+
+
 def test_unchanged_input_leaves_the_file_alone(tmp_path, config):
     files = [_set(tmp_path, "A", color="red")]
     first = write_edition_posters(files, config, tmp_path).posters["Head Trip 2026"]
     before = first.stat().st_mtime_ns
     again = write_edition_posters(files, config, tmp_path)
-    assert (again.drawn, again.current) == (0, 1)
+    assert (again.drawn, again.current) == (0, 2)
     assert first.stat().st_mtime_ns == before
-    assert write_edition_posters(files, config, tmp_path, force=True).drawn == 1
+    assert write_edition_posters(files, config, tmp_path, force=True).drawn == 2
 
 
 def test_photo_comes_from_main_stage_then_earliest_date(tmp_path, config):
@@ -117,11 +176,12 @@ def test_logo_replaces_photo_and_old_poster_goes_one_run_later(tmp_path, config)
     files = [_set(tmp_path, "A", color="red")]
     old = write_edition_posters(files, config, tmp_path).posters["Head Trip 2026"]
     _logo(tmp_path, "Head Trip")
-    new = write_edition_posters(files, config, tmp_path).posters["Head Trip 2026"]
+    result = write_edition_posters(files, config, tmp_path)
+    new = result.posters["Head Trip 2026"]
     assert new != old
-    assert _jpgs(tmp_path) == {old.name, new.name}
+    assert old.exists() and new.exists()
     write_edition_posters(files, config, tmp_path)
-    assert _jpgs(tmp_path) == {new.name}
+    assert _jpgs(tmp_path) == {new.name, result.festivals["Head Trip"].name}
 
 
 def test_poster_wanted_again_is_not_deleted(tmp_path, config):
@@ -222,9 +282,9 @@ def test_image_that_fails_to_read_keeps_the_poster_and_retries(
         m.setattr(Path, "read_bytes", read_bytes)
         for _ in range(3):
             result = write_edition_posters(files, config, tmp_path)
-            assert (result.current, result.failed) == (1, 1)
+            assert (result.current, result.failed) == (2, 2)
     assert _jpgs(tmp_path) == before
-    assert write_edition_posters(files, config, tmp_path).current == 2
+    assert write_edition_posters(files, config, tmp_path).current == 4
 
 
 def test_invalid_color_fails_one_edition_only(tmp_path, config, monkeypatch):
@@ -235,13 +295,13 @@ def test_invalid_color_fails_one_edition_only(tmp_path, config, monkeypatch):
     monkeypatch.setattr(edition_posters, "place_brand_color", color)
     files = [_set(tmp_path, "A", "Bad"), _set(tmp_path, "A", "Good")]
     result = write_edition_posters(files, config, tmp_path)
-    assert (set(result.posters), result.failed) == ({"Good 2026"}, 1)
+    assert (set(result.posters), result.failed) == ({"Good 2026"}, 2)
 
 
 def test_oversized_image_gives_a_plain_poster(tmp_path, config, monkeypatch):
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 400_000)
     result = write_edition_posters([_set(tmp_path, "A", color="red")], config, tmp_path)
-    assert (result.drawn, result.failed) == (1, 0)
+    assert (result.drawn, result.failed) == (2, 0)
 
 
 def test_transparent_palette_logo_stays_transparent(tmp_path):
@@ -297,7 +357,7 @@ def test_unreadable_image_gives_plain_poster_and_warning(
         _logo(tmp_path, "Head Trip").write_bytes(b"not an image")
     with caplog.at_level(logging.WARNING):
         result = write_edition_posters([(path, mf)], config, tmp_path)
-    assert (result.drawn, result.failed) == (1, 0)
+    assert (result.drawn, result.failed) == (2, 0)
     assert "poster.background" in caplog.text
 
 
@@ -325,7 +385,7 @@ def test_failed_write_is_reported_and_leaves_no_partial_file(
     monkeypatch.setattr(edition_posters, "generate_edition_poster", fail)
     with caplog.at_level(logging.WARNING):
         result = write_edition_posters([_set(tmp_path, "A")], config, tmp_path)
-    assert (result.failed, result.posters) == (1, {})
+    assert (result.failed, result.posters) == (2, {})
     assert "disk full" in caplog.text
     assert list((tmp_path / OUTPUT_SUBDIR).glob("*")) == []
 
@@ -389,13 +449,13 @@ def test_enrich_writes_nothing_unless_turned_on(cli_library):
 
 def test_enrich_on_one_artist_covers_the_whole_library(cli_library, capsys):
     code, posters = cli_library(str(cli_library.lib / "A"))
-    assert (code, len(posters)) == (0, 2)
-    assert "Edition posters: 2 drawn, 0 up to date" in capsys.readouterr().out
+    assert (code, len(posters)) == (0, 4)
+    assert "Festival posters: 4 drawn, 0 up to date" in capsys.readouterr().out
 
 
 def test_enrich_with_only_still_updates_the_addon_files(cli_library):
     code, posters = cli_library(str(cli_library.lib), "--only", "nfo")
-    assert (code, len(posters)) == (0, 2)
+    assert (code, len(posters)) == (0, 4)
 
 
 def _index(lib: Path) -> dict:
@@ -445,7 +505,7 @@ def test_enrich_survives_a_folder_it_cannot_write(cli_library, capsys):
     (cli_library.lib / ".cratedigger" / "kodi").write_text("in the way")
     code, posters = cli_library(str(cli_library.lib))
     assert (code, posters) == (0, set())
-    assert "2 failed" in capsys.readouterr().out
+    assert "4 failed" in capsys.readouterr().out
 
 
 def test_enrich_keeps_posters_when_the_scan_missed_files(cli_library, monkeypatch):

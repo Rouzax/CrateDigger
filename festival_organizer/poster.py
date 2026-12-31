@@ -96,8 +96,11 @@ def build_folder_stamp(
     excluded (mirrors ``build_cover_stamp``) to avoid thrash. Reuses the same JPEG
     COM read/write as set posters (``read_poster_stamp`` / ``inject_poster_stamp``).
     """
+    version = f"{_FOLDER_STAMP_PREFIX}{FOLDER_POSTER_VERSION}"
+    if poster_type == "festival":
+        version += f"-{FESTIVAL_POSTER_VERSION}"  # drawn by generate_edition_poster
     fields = [
-        f"{_FOLDER_STAMP_PREFIX}{FOLDER_POSTER_VERSION}",
+        version,
         poster_type or "",
         name or "",
         year or "",
@@ -982,7 +985,8 @@ def generate_album_poster(
     otherwise falls back to an editorial gradient derived from thumbnail colors.
 
     For artist folders: pass hero_text="Artist Name" to show just the artist name.
-    For festival folders: hero_text defaults to festival name with edition below.
+    For year folders: hero_text defaults to the parent's name with its edition below.
+    Festival folders have their own design, see generate_edition_poster.
 
     Args:
         output_path: Where to save the poster
@@ -992,7 +996,7 @@ def generate_album_poster(
         edition: Optional edition name (e.g. "Belgium", "Las Vegas")
         thumb_paths: Thumbnail images for color derivation
         override_color: Override the auto-derived color
-        background_image_path: Optional background image (curated logo, fanart, DJ artwork)
+        background_image_path: Optional background image (fanart, DJ artwork)
         background_source: Name of the source that provided the background (for logging)
         hero_text: Override the hero text above the accent line (e.g. artist name)
         year_badge: When set, render a colorful rounded-square year badge in the
@@ -1004,7 +1008,7 @@ def generate_album_poster(
         Path to the generated poster
     """
     if background_image_path and background_image_path.exists():
-        # Background image provided (curated logo, fanart, DJ artwork)
+        # Background image provided (fanart, DJ artwork)
         try:
             frame_raw = Image.open(background_image_path)
             has_alpha = frame_raw.mode in ("RGBA", "LA", "PA")
@@ -1028,23 +1032,7 @@ def generate_album_poster(
             )
             is_small_source = frame_raw.width < 600
 
-            if is_small_source and hero_text is None:
-                # Festival layout: gradient + centered sharp logo
-                logger.info("poster.layout: type=festival_gradient_logo")
-                max_display = 420
-                if has_alpha:
-                    sharp, img_x, img_y = _center_sharp(
-                        frame_raw.convert("RGBA"), max_display
-                    )
-                    bg = bg.convert("RGBA")
-                    bg.paste(sharp, (img_x, img_y), sharp)
-                    bg = bg.convert("RGB")
-                else:
-                    sharp, img_x, img_y = _center_sharp(frame_rgb, max_display)
-                    mask = _rounded_edge_mask(sharp.size[0], sharp.size[1])
-                    bg.paste(sharp, (img_x, img_y), mask)
-
-            elif is_small_source:
+            if is_small_source:
                 # Artist layout: blurred overlay on gradient + centered sharp logo
                 logger.info("poster.layout: type=artist_centered_blur")
                 logger.debug(
@@ -1148,7 +1136,7 @@ def generate_album_poster(
     draw = ImageDraw.Draw(bg)
     max_w = POSTER_W - 100
 
-    # Determine hero text: artist name for artist folders, festival for festival folders
+    # Determine hero text: artist name for artist folders, parent name for year folders
     is_artist_poster = hero_text is not None
 
     if is_artist_poster:
@@ -1188,7 +1176,7 @@ def generate_album_poster(
     bg = _draw_glow_line(bg, LINE_Y, 400, LINE_H, accent, glow_radius=16)
     draw = ImageDraw.Draw(bg)
 
-    # Edition below accent line (festival posters only)
+    # Edition below accent line (year posters of a festival only)
     if not is_artist_poster and edition:
         font_edition, _ = auto_fit(edition.upper(), "bold", max_w, start=68, minimum=36)
         ty = LINE_Y + LINE_H + PAD_LINE_TO_FEST
@@ -1199,10 +1187,17 @@ def generate_album_poster(
     return output_path
 
 
-# --- Edition poster (Kodi add-on) ---
+# --- Festival and edition posters (festival folders and the Kodi add-on) ---
 
-# Bump whenever the edition poster's composition changes, so existing ones re-render.
-EDITION_POSTER_VERSION = 2
+# Bump whenever the composition changes, so existing posters re-render: the first for
+# posters with a year and without, the second only for those without.
+EDITION_POSTER_VERSION = 3
+FESTIVAL_POSTER_VERSION = f"{EDITION_POSTER_VERSION}.1"
+# Without a year below it, logo and name sit this much lower to stay balanced.
+_NO_YEAR_SHIFT = 165
+# Middle of the logo, so that logos line up in a row of posters whatever their names.
+# Halfway above a name of two lines in the largest font; a shorter name leaves room.
+_LOGO_CENTER_Y = 323
 
 _EDITION_PHOTO_H = 900
 _EDITION_PHOTO_BLUR = 47
@@ -1259,8 +1254,10 @@ def _edition_photo_background(photo: Image.Image) -> Image.Image:
     return _darken_down(bg, 0.30, 190)
 
 
-def _paste_edition_logo(bg: Image.Image, logo: Image.Image, text_top: int) -> None:
-    """Center the logo between the top edge and the name."""
+def _paste_edition_logo(
+    bg: Image.Image, logo: Image.Image, center_y: int, text_top: int
+) -> None:
+    """Paste the logo around center_y, or higher when a long name needs the room."""
     size = min(_EDITION_LOGO_MAX, text_top - 80)
     if size <= 0:
         return
@@ -1269,7 +1266,8 @@ def _paste_edition_logo(bg: Image.Image, logo: Image.Image, text_top: int) -> No
         logo.convert("RGBA"), (size, size), Image.Resampling.LANCZOS
     )
     mask = tile if has_alpha else _rounded_edge_mask(tile.width, tile.height)
-    bg.paste(tile, ((POSTER_W - tile.width) // 2, (text_top - tile.height) // 2), mask)
+    top = min(center_y, text_top // 2) - tile.height // 2
+    bg.paste(tile, ((POSTER_W - tile.width) // 2, top), mask)
 
 
 def generate_edition_poster(
@@ -1280,7 +1278,7 @@ def generate_edition_poster(
     photo: bytes | None = None,
     brand_color: tuple[int, int, int] | None = None,
 ) -> Path:
-    """Generate the portrait poster of one festival edition.
+    """Generate the portrait poster of one festival edition, or of the festival.
 
     A logo sits on a gradient in the festival's color. Without a (readable) logo a
     blurred set photo fills the top; without either the gradient stands alone.
@@ -1288,7 +1286,7 @@ def generate_edition_poster(
     Args:
         output_path: Where to save the poster (JPEG)
         name: Edition name without its year; text after a comma goes below the year
-        year: Year, drawn large below the accent line; may be empty
+        year: Year, drawn large below the accent line; empty for the festival
         logo: Curated logo, as an image file's content
         photo: Set photo, likewise; used only without a (readable) logo
         brand_color: Festival color; derived from the image when not set
@@ -1314,6 +1312,8 @@ def generate_edition_poster(
     # Brand colors can be too dark to read as text on the near-black lower half.
     accent = _ensure_contrast(*accent, min_ratio=5)
 
+    shift = 0 if year else _NO_YEAR_SHIFT
+    line_y = LINE_Y + shift
     max_w = POSTER_W - 100
     head, tail = _split_accent_slot(name)
     lines = _word_wrap_lines([head.upper()], max_w, min_size=80)
@@ -1323,18 +1323,18 @@ def generate_edition_poster(
     )
     draw = ImageDraw.Draw(bg)
     line_h = font_visual_height(font)
-    y = LINE_Y - PAD_LINE_TO_ARTIST
+    y = line_y - PAD_LINE_TO_ARTIST
     for line in reversed(lines):
         y -= line_h
         spacing = max(2, min(14, (max_w - measure_w(font, line)) // max(len(line), 1)))
         _draw_centered(draw, y, line, font, "white", letter_spacing=spacing)
         y -= PAD_ARTIST_LINES
     if logo_img:
-        _paste_edition_logo(bg, logo_img, y)
+        _paste_edition_logo(bg, logo_img, _LOGO_CENTER_Y + shift // 2, y)
 
-    bg = _draw_glow_line(bg, LINE_Y, 400, LINE_H, accent, glow_radius=16)
+    bg = _draw_glow_line(bg, line_y, 400, LINE_H, accent, glow_radius=16)
     draw = ImageDraw.Draw(bg)
-    y = LINE_Y + LINE_H + PAD_LINE_TO_FEST
+    y = line_y + LINE_H + PAD_LINE_TO_FEST
     if year:
         font_year = get_font("bold", 190)
         _draw_centered(draw, y, year, font_year, accent, letter_spacing=10)

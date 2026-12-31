@@ -98,14 +98,15 @@ Generates two types of poster image for each recording:
 
 Folder posters carry an embedded stamp and regenerate when their content changes, including
 after a layout change (for example switching `place_nested` to `artist_nested`), not only
-when the file is missing.
+when the file is missing. A festival folder without a logo keeps the photo it has when you
+add more sets; `--regenerate` picks one again, main stage sets first, then the first by file name.
 
 The background image used for each poster depends on the folder type:
 
 | Folder type | Background sources tried in order |
 |-------------|----------------------------------|
 | Artist folder | The artist's Deezer photo, then their Spotify photo if you [turned that on](../configuration.md#spotify), then DJ artwork from 1001Tracklists, then fanart.tv, then gradient (order set by [`artist_background_priority`](../configuration.md#poster-settings)) |
-| Festival folder | Your own festival logo, then the one from the [logo collection](../configuration.md#logo-collection), then gradient |
+| Festival folder | Your own festival logo, then the one from the [logo collection](../configuration.md#logo-collection), then a blurred photo from one of the sets in the folder, then gradient |
 | Year folder | Gradient + colorful year badge |
 
 If no background image is available, a color gradient is generated from the available
@@ -117,8 +118,8 @@ background image is available, so every recording and every folder gets a poster
 of whether a thumbnail exists. Use `--regenerate` to rebuild existing posters.
 
 When `addon_files` is on in the `[kodi]` settings, every `enrich` run ends by making one
-poster per festival edition and an index of the library for the Kodi add-on, also with
-`--only`. It reports them on lines such as `Edition posters: 2 drawn, 47 up to date` and
+poster per festival, one per edition, and an index of the library for the Kodi add-on, also with
+`--only`. It reports them on lines such as `Festival posters: 2 drawn, 85 up to date` and
 `Kodi add-on index: 202 sets`. See
 [festival edition posters](../kodi-integration.md#festival-edition-posters) and
 [index for the Kodi add-on](../kodi-integration.md#index-for-the-kodi-add-on).
@@ -257,7 +258,7 @@ For each video, `enrich` may create or update:
 | `{name}-poster.jpg` | `posters` |
 | `{name}.nfo` | `nfo` |
 | `folder.jpg` | `posters` (one per folder; generated even without a thumbnail, using gradient fallback) |
-| `.cratedigger/kodi/festivals/*.jpg` in the library | every run, only with `[kodi] addon_files` on (one per festival edition) |
+| `.cratedigger/kodi/festivals/*.jpg` in the library | every run, only with `[kodi] addon_files` on (one per festival and one per edition) |
 | `.cratedigger/kodi/index.json`, `image-hashes.json`, `backgrounds/*.jpg` and `artists/*.jpg` in the library | every run, only with `[kodi] addon_files` on |
 | `cover.jpg` attachment inside the MKV | `cover` (portrait set poster) |
 | `cover_land.<ext>` attachment inside the MKV | `cover` (original landscape thumbnail, preserved) |
@@ -368,9 +369,8 @@ other tracklist fields are picked up from the newly embedded tags.
 ## Optional: curated festival logos
 
 Festival folder posters use your own logo if there is one, then the logo from CrateDigger's
-[public collection](../configuration.md#logo-collection), and otherwise a color
-gradient if not. Adding a logo for a festival upgrades its folder poster from a plain
-gradient to a logo-based design. You can add logos at any time and then re-run to rebuild:
+[public collection](../configuration.md#logo-collection), and otherwise a blurred
+photo from one of the sets. Adding a logo for a festival replaces that photo. You can add logos at any time and then re-run to rebuild:
 
 ```bash
 cratedigger enrich ~/Music/Library/ --only posters --regenerate

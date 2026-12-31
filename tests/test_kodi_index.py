@@ -80,8 +80,8 @@ def picture(path, color):
     return path
 
 
-def write(root, config, files, posters=None):
-    result = write_index(files, config, root, posters or {}, "1.2.3")
+def write(root, config, files, posters=None, festivals=None):
+    result = write_index(files, config, root, posters or {}, festivals or {}, "1.2.3")
     return result, json.loads((root / INDEX_FILE).read_text(encoding="utf-8"))
 
 
@@ -366,6 +366,7 @@ def test_an_unreadable_video_keeps_its_entry(lib, config, monkeypatch):
     assert (result.kept, result.left_out) == (["B/B.mkv"], ["C/C.mkv"])
     assert after["sets"][1] == before["sets"][1]
     assert "Other 2026" in {e["key"] for e in after["editions"]}
+    assert "Other" in {f["name"] for f in after["festivals"]}
     assert "b" in {a["slug"] for a in after["artists"]}
 
 
@@ -377,6 +378,42 @@ MEDIA_KEYS = {
     "audio_channels",
     "color_transfer",
 }
+
+
+def test_a_festival_has_one_entry_for_all_its_years(lib, config):
+    files = [
+        add(lib, "A", "a"),
+        add(lib, "B", "b", year="2025"),
+        add(lib, "C", "c", festival="Other"),
+    ]
+    poster = lib / ".cratedigger/kodi/festivals/head-trip-0a1b2c3d4e5f.jpg"
+    poster.parent.mkdir(parents=True)
+    poster.write_bytes(b"poster")
+    image = {"path": poster.relative_to(lib).as_posix(), "hash": "0a1b2c3d4e5f"}
+    expected = [
+        {"name": "Head Trip", "poster": image},
+        {"name": "Other", "poster": None},
+    ]
+    _result, index = write(lib, config, files, festivals={"Head Trip": poster})
+    assert index["festivals"] == expected
+    assert {e["name"] for e in index["editions"]} == {"Head Trip", "Other"}
+
+    # A poster that could not be drawn now: the previous one is used.
+    _result, index = write(lib, config, files)
+    assert index["festivals"] == expected
+    poster.unlink()
+    _result, index = write(lib, config, files)
+    assert index["festivals"][0] == {"name": "Head Trip", "poster": None}
+
+
+def test_an_index_without_festivals_is_not_damaged(lib, config, caplog):
+    files = [add(lib, "A", "a")]
+    _result, index = write(lib, config, files)
+    del index["festivals"]
+    (lib / INDEX_FILE).write_text(json.dumps(index))
+    _result, index = write(lib, config, files)
+    assert index["festivals"] == [{"name": "Head Trip", "poster": None}]
+    assert "damaged" not in caplog.text
 
 
 def test_unknown_picture_and_sound_are_null(lib, config):
@@ -475,7 +512,7 @@ def test_no_damage_in_a_kept_entry_stops_the_index(lib, config, monkeypatch, dam
 
 def test_a_mistake_in_the_index_does_not_fail_the_run(lib, config, monkeypatch):
     monkeypatch.setattr(kodi_index, "build_index", lambda *_a: 1 / 0)
-    assert not write_index([add(lib)], config, lib, {}, "1").written
+    assert not write_index([add(lib)], config, lib, {}, {}, "1").written
 
 
 def test_an_index_that_cannot_be_read_now_is_not_replaced(lib, config, monkeypatch):
@@ -490,7 +527,7 @@ def test_an_index_that_cannot_be_read_now_is_not_replaced(lib, config, monkeypat
         return real(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, "read_text", read_text)
-    assert not write_index(files, config, lib, {}, "1").written
+    assert not write_index(files, config, lib, {}, {}, "1").written
     assert path.read_bytes() == before
 
 
@@ -521,8 +558,8 @@ def test_nothing_is_written_when_no_video_can_be_read(lib, config, monkeypatch):
         raise OSError("share gone")
 
     monkeypatch.setattr(kodi_index, "read_tracks", fail)
-    assert not write_index(files, config, lib, {}, "1").written
-    assert not write_index([], config, lib, {}, "1").written
+    assert not write_index(files, config, lib, {}, {}, "1").written
+    assert not write_index([], config, lib, {}, {}, "1").written
     assert (lib / INDEX_FILE).read_bytes() == before
 
 
