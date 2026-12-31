@@ -149,7 +149,7 @@ With `--only`, the posters are still checked at the end of the run, so that they
 
 ## Index for the Kodi add-on
 
-With `addon_files` on, every `enrich` and `organize --enrich` ends by writing `.cratedigger/kodi/index.json` inside your library. The CrateDigger add-on for Kodi reads this file instead of searching through your videos. It lists every set with its artists, edition, stage, date, artwork and tracks. A dry run writes nothing.
+With `addon_files` on, every `enrich` and `organize --enrich` ends by writing `.cratedigger/kodi/index.json` inside your library. The CrateDigger add-on for Kodi reads this file instead of searching through your videos. It lists every set with its artists, edition, stage, date, artwork and tracks, and with its picture size, video and audio format, number of audio channels and whether the video is HDR. A dry run writes nothing.
 
 The index always describes the whole library, also when you run `enrich` on one folder. The run ends with a line such as `Kodi add-on index: 202 sets`.
 

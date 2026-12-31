@@ -229,9 +229,10 @@ def _extract_ffprobe(filepath: Path) -> dict:
             "height": _int_or_none(video.get("height", "")),
             "video_bitrate": video.get("bit_rate", ""),
             "framerate": video.get("r_frame_rate", ""),
+            "color_transfer": video.get("color_transfer", ""),
             "audio_format": audio.get("codec_name", ""),
             "audio_bitrate": audio.get("bit_rate", ""),
-            "audio_channels": audio.get("channels", ""),
+            "audio_channels": _int_or_none(audio.get("channels", "")),
             "audio_sampling_rate": audio.get("sample_rate", ""),
         }
 

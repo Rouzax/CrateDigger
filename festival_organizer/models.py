@@ -65,7 +65,9 @@ class MediaFile:
     width: int | None = None
     height: int | None = None
     video_format: str = ""
+    color_transfer: str = ""  # as ffprobe names it; tells HDR from SDR
     audio_format: str = ""
+    audio_channels: int | None = None
     audio_bitrate: str = ""
     overall_bitrate: str = ""
 

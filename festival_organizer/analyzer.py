@@ -288,7 +288,9 @@ def analyse_file(filepath: Path, root: Path, config: Config) -> MediaFile:
         width=meta.get("width"),
         height=meta.get("height"),
         video_format=meta.get("video_format", ""),
+        color_transfer=meta.get("color_transfer", ""),
         audio_format=meta.get("audio_format", ""),
+        audio_channels=meta.get("audio_channels"),
         audio_bitrate=meta.get("audio_bitrate", ""),
         overall_bitrate=meta.get("overall_bitrate", ""),
     )

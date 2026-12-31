@@ -383,6 +383,18 @@ def _date(text: str) -> str | None:
     return None
 
 
+def _media(mf: MediaFile) -> dict[str, int | str | None]:
+    """Picture and sound as ffprobe names them; None for what the file does not say."""
+    return {
+        "width": mf.width or None,
+        "height": mf.height or None,
+        "video_codec": mf.video_format or None,
+        "audio_codec": mf.audio_format or None,
+        "audio_channels": mf.audio_channels or None,
+        "color_transfer": mf.color_transfer or None,
+    }
+
+
 def _artist_folder(video: Path, root: Path, name: str, template: str) -> Path | None:
     """The folder that holds all of this artist's videos, None without one.
 
@@ -489,6 +501,12 @@ def _load_previous(file: Path) -> dict[str, dict[str, Any]]:
             if isinstance(entry, dict) and _is_text(entry.get(key)) and valid(entry):
                 if part in ("editions", "artists"):
                     entry.setdefault("poster", None)
+                if part == "sets":
+                    # An older index has no picture and sound, or fewer keys of it.
+                    media = entry.get("media")
+                    entry["media"] = _media(MediaFile(source_path=Path())) | (
+                        media if isinstance(media, dict) else {}
+                    )
                 for member in entry["members"] if part == "groups" else ():
                     member.setdefault("slug", None)
                 usable[part][entry[key]] = entry
@@ -668,6 +686,7 @@ def build_index(
                 "duration": round(mf.duration_seconds * 1000)
                 if mf.duration_seconds
                 else None,
+                "media": _media(mf),
                 "genres": [g for g in mf.genres if g],
                 "accent": accent,
                 "video": rel,

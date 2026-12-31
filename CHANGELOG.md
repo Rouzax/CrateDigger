@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The index for the Kodi add-on tells the picture size, the video and audio format, the number of audio channels and the color transfer (which shows HDR) of every set. The next `enrich` with `addon_files` on adds them for the whole library; no video is changed.
+
 ## [0.41.0] - 2026-12-30
 
 ### Added

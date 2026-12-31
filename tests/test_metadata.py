@@ -124,6 +124,33 @@ def test_extract_ffprobe_old_tag_fallback():
     assert result["tracklists_url"] == "https://old-url.com"
 
 
+def test_extract_ffprobe_picture_and_sound():
+    from festival_organizer.metadata import _extract_ffprobe
+
+    streams = [
+        {
+            "codec_type": "video",
+            "codec_name": "av1",
+            "width": 3840,
+            "height": 2160,
+            "color_transfer": "arib-std-b67",
+        },
+        {"codec_type": "audio", "codec_name": "opus", "channels": 2},
+    ]
+    with (
+        patch("festival_organizer.metadata.FFPROBE_PATH", "/usr/bin/ffprobe"),
+        patch("festival_organizer.metadata.tracked_run") as mock_run,
+    ):
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout=json.dumps({"format": {}, "streams": streams})
+        )
+        result = _extract_ffprobe(Path("/tmp/test.mkv"))
+
+    assert (result["width"], result["height"]) == (3840, 2160)
+    assert (result["video_format"], result["audio_format"]) == ("av1", "opus")
+    assert (result["audio_channels"], result["color_transfer"]) == (2, "arib-std-b67")
+
+
 # --- extract_metadata (ffprobe is the sole reader) ---
 
 

@@ -94,6 +94,12 @@ def test_a_set_with_everything(lib, config):
         country="Belgium",
         genres=["Trance"],
         duration_seconds=3605.25,
+        width=3840,
+        height=2160,
+        video_format="av1",
+        color_transfer="smpte2084",
+        audio_format="opus",
+        audio_channels=2,
     )
     picture(video.parent / "Argy-thumb.jpg", (200, 20, 20))
     (video.parent / "folder.jpg").write_bytes(b"folder")
@@ -111,6 +117,14 @@ def test_a_set_with_everything(lib, config):
         "weekend": "WE2",
     }
     assert (entry["duration"], entry["date"]) == (3605250, "2026-05-01")
+    assert entry["media"] == {
+        "width": 3840,
+        "height": 2160,
+        "video_codec": "av1",
+        "audio_codec": "opus",
+        "audio_channels": 2,
+        "color_transfer": "smpte2084",
+    }
     assert (entry["venue"], entry["poster"], entry["fanart"]) == (None, None, None)
     red, green, blue = bytes.fromhex(entry["accent"])
     assert red > 200 and green < 150 and blue < 150
@@ -353,6 +367,43 @@ def test_an_unreadable_video_keeps_its_entry(lib, config, monkeypatch):
     assert after["sets"][1] == before["sets"][1]
     assert "Other 2026" in {e["key"] for e in after["editions"]}
     assert "b" in {a["slug"] for a in after["artists"]}
+
+
+MEDIA_KEYS = {
+    "width",
+    "height",
+    "video_codec",
+    "audio_codec",
+    "audio_channels",
+    "color_transfer",
+}
+
+
+def test_unknown_picture_and_sound_are_null(lib, config):
+    _result, index = write(lib, config, [add(lib)])
+    assert index["sets"][0]["media"] == dict.fromkeys(MEDIA_KEYS)
+
+
+@pytest.mark.parametrize("older", [None, {"width": 1920}])
+def test_a_set_kept_from_an_older_index_has_every_media_key(
+    lib, config, monkeypatch, older
+):
+    files = [add(lib, "A", "a"), add(lib, "B", "b")]
+    _result, index = write(lib, config, files)
+    index["sets"][0].pop("media")
+    if older:
+        index["sets"][0]["media"] = older
+    (lib / INDEX_FILE).write_text(json.dumps(index))
+
+    def read(video):
+        if video.stem == "A":
+            raise OSError("share gone")
+        return []
+
+    monkeypatch.setattr(kodi_index, "read_tracks", read)
+    result, after = write(lib, config, files)
+    assert result.kept == ["A/A.mkv"]
+    assert after["sets"][0]["media"] == dict.fromkeys(MEDIA_KEYS) | (older or {})
 
 
 def test_a_kept_set_and_a_new_one_share_the_slug(lib, config, monkeypatch):
