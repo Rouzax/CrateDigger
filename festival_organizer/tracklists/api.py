@@ -134,6 +134,8 @@ class Track:
     duration_ms: the released track's length from <meta itemprop="duration">
         (ISO 8601, "PT5M8S"); 0 when 1001TL gives none. This is the release,
         not how long the DJ played it.
+    track_id: the number in the address of the track's own page; empty when 1001TL
+        has none, as for an unknown track. Every version of a song has its own.
     """
 
     start_ms: int
@@ -152,6 +154,7 @@ class Track:
     label_full: str = ""
     duration_ms: int = 0
     pageless_slugs: frozenset[str] = frozenset()
+    track_id: str = ""
 
 
 @dataclass
@@ -557,6 +560,10 @@ def _parse_tracks(html) -> list["Track"]:
             if duration_meta
             else 0
         )
+        page_meta = row.select_one('meta[itemprop="url"]')
+        page = _TRACK_HREF_RE.match(
+            _attr_str(page_meta, "content") if page_meta else ""
+        )
         cue_display = row.select_one("div[onclick*='toggleCue']")
         cue_unset = cue_display is not None and not cue_display.get_text(strip=True)
         tracks.append(
@@ -577,11 +584,13 @@ def _parse_tracks(html) -> list["Track"]:
                 label_full=label_full,
                 duration_ms=duration_ms,
                 pageless_slugs=pageless_slugs,
+                track_id=page.group(1) if page else "",
             )
         )
     return tracks
 
 
+_TRACK_HREF_RE = re.compile(r"/track/([A-Za-z0-9]+)(?:/|$)")
 _ISO_DURATION_RE = re.compile(r"^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$")
 
 

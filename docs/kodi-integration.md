@@ -159,6 +159,13 @@ The index always describes the whole library, also when you run `enrich` on one 
 - **When the library cannot be read completely,** for example because a network share dropped out, the old index stays and the run says `not written`.
 - **`mkvextract` is needed** for the tracks. Without it no index is written.
 
+The index also says which tracks are the same song, and lists the separate songs of a mashup, so the add-on can show in which other sets a song is played. A remix or acappella counts as the same song as the original. This uses the number 1001Tracklists gives each track:
+
+- **`identify` collects the numbers** from the tracklist pages it reads anyway. It makes no extra requests and does not change your videos for this.
+- **Your existing sets follow gradually,** because [older sets are checked less often](tracklists.md#which-sets-are-checked). With the default settings, weekly runs reach all of them in about 12 weeks. Each `enrich` then uses what is there.
+- **The numbers stay on the computer that ran `identify`,** in the folder `song_numbers` inside CrateDigger's state folder (`~/.local/state/CrateDigger/` on Linux, `$env:LOCALAPPDATA\CrateDigger\` on Windows). Run `enrich` on that computer too. If you delete the folder, the numbers come back the next time each set is checked.
+- **Some tracks have no number,** such as an unknown track ("ID"). The index then does not say which song it is.
+
 The same run makes the pictures that only the add-on uses:
 
 - **`backgrounds/`** has a blurred version of each set's landscape image, for behind the text.

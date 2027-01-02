@@ -30,6 +30,7 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,7 @@ from festival_organizer.normalization import slugify
 from festival_organizer.paths import artist_cache_dir, artist_cache_folder_key
 from festival_organizer.subprocess_utils import tracked_run
 from festival_organizer.tracklists.dj_cache import DjCache
+from festival_organizer.tracklists.song_numbers import UNRELEASED, SongNumbers
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +71,6 @@ _IMAGES_FILE = Path(MARKER_DIR) / "kodi" / "image-hashes.json"
 
 _TRACKLIST_ID = re.compile(r"/tracklist/([^/?#]+)")
 _WEEKEND = re.compile(r"WE\d+")
-_UNRELEASED = re.compile(r"ID(\s*(\([^()]*\)|\[[^\[\]]*\]))?")
 _SET_KEYS = frozenset(
     [
         "id",
@@ -135,6 +136,11 @@ def _mkvextract(video: Path) -> tuple[ET.Element | None, ET.Element | None]:
         return tags, chapters
 
 
+def _tracklist_id(mf: MediaFile) -> str:
+    match = _TRACKLIST_ID.search(mf.tracklists_url)
+    return match.group(1) if match else ""
+
+
 def _split(value: str | None) -> list[str]:
     return [part.strip() for part in (value or "").split("|") if part.strip()]
 
@@ -196,7 +202,7 @@ def read_tracks(video: Path) -> list[dict[str, Any]]:
                 "labels": _split(block.get("CRATEDIGGER_TRACK_LABEL")),
                 "genres": _split(block.get("CRATEDIGGER_TRACK_GENRE")),
                 "version": None,
-                "unreleased": bool(_UNRELEASED.fullmatch(title)),
+                "unreleased": bool(UNRELEASED.fullmatch(title)),
                 "song_id": None,
                 "components": [],
             }
@@ -606,11 +612,14 @@ def build_index(
             for i, name in enumerate(names)
         )
 
+    songs = SongNumbers(_tracklist_id(mf) for _video, mf in files)
     for (video, mf), facts in zip(files, all_facts, strict=True):
         rel = video.relative_to(root).as_posix()
         if facts is None:
             if rel in previous["sets"]:
                 sets.append(previous["sets"][rel])
+                for track in previous["sets"][rel]["tracks"]:
+                    songs.refresh(track)
                 result.kept.append(rel)
             else:
                 result.left_out.append(rel)
@@ -622,7 +631,9 @@ def build_index(
             continue
         tracks, added = facts
         for track in tracks:
-            for person in track["artists"]:
+            songs.apply(_tracklist_id(mf), track)
+            parts = track.get("components", [])
+            for person in chain(track["artists"], *(p["artists"] for p in parts)):
                 if person["slug"]:
                     person["slug"] = slugs.main(person["slug"], person["name"])[0]
 
@@ -675,10 +686,9 @@ def build_index(
                 )
                 result.pictures_failed += 1
 
-        tracklist = _TRACKLIST_ID.search(mf.tracklists_url)
         sets.append(
             {
-                "id": tracklist.group(1) if tracklist else "",
+                "id": _tracklist_id(mf),
                 "title": build_display_title(mf, config),
                 "artist": mf.display_artist or mf.artist or "Unknown Artist",
                 "artists": list(credits),

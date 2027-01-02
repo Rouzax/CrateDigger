@@ -20,7 +20,10 @@ from festival_organizer.kodi_art import (
 from festival_organizer.kodi_index import INDEX_FILE, read_tracks, write_index
 from festival_organizer.poster import wcag_contrast
 from festival_organizer.templates import render_folder
+from festival_organizer.tracklists.api import Track
 from festival_organizer.tracklists.dj_cache import DjCache
+from festival_organizer.tracklists.overlays import AssembledChapter
+from festival_organizer.tracklists.song_numbers import store
 from tests.conftest import TEST_CONFIG, make_mediafile
 
 TRACK = {
@@ -696,7 +699,7 @@ def test_accents_follow_the_picture_and_stay_readable():
     ],
 )
 def test_unreleased(title, unreleased):
-    assert bool(kodi_index._UNRELEASED.fullmatch(title)) is unreleased
+    assert bool(kodi_index.UNRELEASED.fullmatch(title)) is unreleased
 
 
 needs_tools = pytest.mark.skipif(
@@ -752,3 +755,43 @@ def test_tracks_of_a_real_video(tmp_path, monkeypatch):
     (tmp_path / "broken.mkv").write_bytes(b"no video")
     with pytest.raises(OSError, match="exit code"):
         read_tracks(tmp_path / "broken.mkv")
+
+
+def keep_number(tracklist, number, title="One", **kw):
+    row = Track(0, f"Argy - {title}", ["argy"], [], ["Argy"], track_id=number, **kw)
+    store(tracklist, 0, [AssembledChapter(0, "", row)])
+
+
+def with_song_fields(monkeypatch):
+    monkeypatch.setattr(
+        kodi_index,
+        "read_tracks",
+        lambda _v: [{**TRACK, "version": None, "song_id": None, "components": []}],
+    )
+
+
+def test_the_same_song_in_two_sets_has_one_song_id(lib, config, monkeypatch):
+    with_song_fields(monkeypatch)
+    keep_number("aaa", "n2")
+    keep_number("bbb", "n2")
+    files = [add(lib, "Argy", "aaa"), add(lib, "Bee", "bbb"), add(lib, "Cee", "ccc")]
+    _result, index = write(lib, config, files)
+    assert [s["tracks"][0]["song_id"] for s in index["sets"]] == ["n2", "n2", None]
+
+
+def test_a_kept_set_follows_its_song(lib, config, monkeypatch):
+    with_song_fields(monkeypatch)
+    keep_number("aaa", "n5")
+    first = add(lib, "Argy", "aaa")
+    write(lib, config, [first])
+
+    def unreadable(video):
+        if video == first[0]:
+            raise OSError("busy")
+        return [{**TRACK, "title": "One (Edit)", "song_id": None, "components": []}]
+
+    monkeypatch.setattr(kodi_index, "read_tracks", unreadable)
+    keep_number("bbb", "n1", "One (Edit)")
+    result, index = write(lib, config, [first, add(lib, "Bee", "bbb")])
+    assert len(result.kept) == 1
+    assert [s["tracks"][0]["song_id"] for s in index["sets"]] == ["n1", "n1"]

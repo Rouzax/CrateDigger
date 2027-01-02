@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The index for the Kodi add-on says which tracks are the same song, and lists the separate songs of a mashup, so the add-on can show in which other sets a song is played. A remix or acappella counts as the same song as the original. `identify` takes the song numbers from the 1001Tracklists pages it already reads, without extra requests and without changing your videos for it. Existing sets follow when they are next checked, within about 12 weeks of weekly runs; `enrich` then adds them to the index.
+
 ## [0.43.1] - 2026-12-31
 
 ### Fixed

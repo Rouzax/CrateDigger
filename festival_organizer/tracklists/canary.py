@@ -78,6 +78,18 @@ def check_tracklist_page(html: str) -> list[str]:
         and soup.select_one("div.tlpItem span.trackValue") is None
     ):
         missing.append("track name source")
+    # Unknown tracks have no page of their own, so only a page with several named
+    # tracks and not one address means that the addresses are gone.
+    names = [
+        str(m.get("content", ""))
+        for m in soup.select("div.tlpItem meta[itemprop=name]")
+    ]
+    if (
+        sum(not re.search(r"\bID\b", name) for name in names) >= 5
+        and soup.select_one("div.tlpItem meta[itemprop=url][content^='/track/']")
+        is None
+    ):
+        missing.append("track page address")
 
     h1_el = soup.find("h1")
     if h1_el is None:

@@ -57,6 +57,7 @@ from festival_organizer.mkv_tags import (
     has_legacy_chapter_title,
 )
 from festival_organizer.scanner import scan_folder
+from festival_organizer.tracklists import song_numbers
 from festival_organizer.tracklists.api import (
     AuthenticationError,
     RateLimitError,
@@ -1167,6 +1168,10 @@ def _fetch_and_embed(
         ):
             return ("error", "error", "mkvpropedit failed")
         return ("skipped", "skipped", _ONE_CHAPTER)
+
+    # Also for a video that needs no change: that is how existing sets get them.
+    if not preview:
+        song_numbers.store(tracklist_id or "", selected_player, assembled)
 
     # Check for duplicates
     existing = extract_existing_chapters(filepath)
