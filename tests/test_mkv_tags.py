@@ -3,7 +3,7 @@
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from festival_organizer.mkv_tags import (
     _tag_values_from_root,
@@ -922,3 +922,56 @@ def test_extract_chapter_tags_by_uid_empty_when_no_tags(monkeypatch):
 
     monkeypatch.setattr(mod, "extract_all_tags", lambda p: None)
     assert extract_chapter_tags_by_uid(Path("/x.mkv")) == {}
+
+
+def _write_tags(path, tags_xml, new_tags, **kwargs):
+    """The XML handed to mkvpropedit; None when the file is left alone."""
+    from festival_organizer.mkv_tags import write_merged_tags
+
+    path.write_bytes(b"")
+    seen = []
+
+    def run(command, **_kwargs):
+        with open(command[-1].removeprefix("global:"), encoding="utf-8") as f:
+            seen.append(f.read())
+        return MagicMock(returncode=0)
+
+    with (
+        patch("festival_organizer.mkv_tags.metadata.MKVPROPEDIT_PATH", "mkvpropedit"),
+        patch("festival_organizer.mkv_tags.tracked_run", side_effect=run),
+    ):
+        root = ET.fromstring(tags_xml)
+        assert write_merged_tags(path, new_tags, existing_root=root, **kwargs)
+    return seen[0] if seen else None
+
+
+_STAGE = """<Tags>
+  <Tag><Targets><TrackUID>1</TrackUID></Targets>
+    <Simple><Name>BPS</Name><String>1</String></Simple></Tag>
+  <Tag><Targets><TargetTypeValue>70</TargetTypeValue></Targets>
+    <Simple><Name>STAGE</Name><String>Mainstage</String></Simple></Tag>
+</Tags>"""
+
+
+def test_a_file_that_has_the_tags_already_is_not_written(tmp_path):
+    video = tmp_path / "a.mkv"
+    assert _write_tags(video, _STAGE, {70: {"STAGE": "Mainstage"}}) is None
+    assert "Quasar" in (_write_tags(video, _STAGE, {70: {"STAGE": "Quasar"}}) or "")
+
+
+def test_duplicate_blocks_are_still_folded(tmp_path):
+    block = _STAGE[_STAGE.rindex("  <Tag>") : _STAGE.rindex("</Tags>")]
+    doubled = _STAGE.replace(block, block * 2)
+    written = _write_tags(tmp_path / "a.mkv", doubled, {70: {"STAGE": "Mainstage"}})
+    assert written is not None and written.count("Mainstage") == 1
+
+
+def test_webm_gets_no_chapter_tags(tmp_path):
+    loose = _STAGE.replace(">70<", ">30<")
+    tags = {5: {"CRATEDIGGER_TRACK_TITLE": "Dino"}}
+    written = _write_tags(tmp_path / "a.webm", loose, {}, chapter_tags=tags)
+    assert written is not None and "Dino" not in written and "Mainstage" not in written
+    assert _write_tags(tmp_path / "a.webm", _STAGE, {}, chapter_tags=tags) is None
+    assert "Dino" in (
+        _write_tags(tmp_path / "a.mkv", _STAGE, {}, chapter_tags=tags) or ""
+    )

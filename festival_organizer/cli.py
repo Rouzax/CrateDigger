@@ -314,9 +314,11 @@ def _run_check_impl(con: Console) -> int:
             warnings += 1
 
     # --- Credentials ---
+    log_directory = paths.log_dir()
     con.print("\n[bold]Credentials[/bold]")
     try:
         config = load_config()
+        log_directory = config.log_dir or log_directory
 
         email, password = config.tracklists_credentials
         if email and password:
@@ -415,7 +417,6 @@ def _run_check_impl(con: Console) -> int:
 
     # --- Log directory ---
     con.print("\n[bold]Log directory[/bold]")
-    log_directory = paths.log_dir()
     if log_directory.is_dir():
         log_count = sum(1 for f in log_directory.iterdir() if f.suffix == ".log")
         con.print(f"  [green]✓[/green] {log_directory} ({log_count} file(s))")
@@ -795,6 +796,19 @@ def source_inside_or_equals_output(source: Path, output: Path) -> bool:
         return False
 
 
+def _analysis_root(
+    args: types.SimpleNamespace, root: Path, library: Path | None
+) -> Path:
+    """The folder that folder names are read from.
+
+    `enrich` on one folder of a library has to give a file the same year and festival
+    as `enrich` on the whole library, so it also reads the folders above.
+    """
+    if args.command != "enrich" or library is None:
+        return root
+    return library if root.absolute().is_relative_to(library) else root
+
+
 def _analyse_parallel(
     files: list[Path],
     root: Path,
@@ -865,7 +879,13 @@ def _run_command(args: types.SimpleNamespace) -> int:
     verbose = getattr(args, "verbose", False)
     debug = getattr(args, "debug", False)
     console = make_console()
-    setup_logging(verbose=verbose, debug=debug, console=console, command=args.command)
+    setup_logging(
+        verbose=verbose,
+        debug=debug,
+        console=console,
+        command=args.command,
+        log_dir=config.log_dir,
+    )
 
     config.log_load_summary()
     paths.warn_if_legacy_paths_exist()
@@ -1093,6 +1113,7 @@ def _run_command(args: types.SimpleNamespace) -> int:
     progress.total = len(files)
 
     # Analyze + classify (parallel)
+    analysis_root = _analysis_root(args, root, library_root)
     if not quiet and not verbose and not debug:
         from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn
 
@@ -1106,14 +1127,14 @@ def _run_command(args: types.SimpleNamespace) -> int:
             task_id = pbar.add_task("analyze", total=len(files))
             media_files = _analyse_parallel(
                 files,
-                root,
+                analysis_root,
                 config,
                 on_complete=lambda: pbar.advance(task_id),
             )
     else:
         if not quiet and (verbose or debug):
             console.print(f"Analyzing {len(files)} files...")
-        media_files = _analyse_parallel(files, root, config)
+        media_files = _analyse_parallel(files, analysis_root, config)
 
     # Build operations per file
     force = getattr(args, "regenerate", False)

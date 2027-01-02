@@ -29,7 +29,7 @@ def classify(media_file: MediaFile, root: Path, config: Config) -> str:
     """
     # Compute relative path for pattern matching
     try:
-        rel = str(media_file.source_path.relative_to(root)).replace("\\", "/")
+        rel = media_file.source_path.absolute().relative_to(root.absolute()).as_posix()
     except ValueError:
         rel = media_file.source_path.name
 

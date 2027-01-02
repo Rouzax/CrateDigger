@@ -11,6 +11,7 @@ import requests
 
 from festival_organizer.tracklists.api import (
     AuthenticationError,
+    RateLimitError,
     TracklistError,
     TracklistSession,
     _extract_genres,
@@ -1359,3 +1360,23 @@ def test_request_retry_network_exception_logs_debug_with_exc_and_wait(caplog):
     assert "session.network_error:" in joined
     assert "conn reset" in joined
     assert "retry=1/3" in joined
+
+
+@pytest.mark.parametrize(
+    ("status", "text", "reason"),
+    [
+        (403, "", "status_403"),
+        (200, "You have sent too many requests", "too_many_requests_page"),
+    ],
+)
+def test_the_reason_of_a_refusal_is_logged(caplog, status, text, reason):
+    session = TracklistSession()
+    response = MagicMock(status_code=status, text=text, history=())
+    with (
+        patch.object(session._session, "get", return_value=response),
+        patch("festival_organizer.tracklists.api.time.sleep"),
+        caplog.at_level(logging.INFO, logger="festival_organizer.tracklists.api"),
+        pytest.raises(RateLimitError),
+    ):
+        session._request("GET", "http://example.com/tracklist/x/", max_retries=2)
+    assert f"session.refused: reason={reason} page=tracklist requests=2" in caplog.text

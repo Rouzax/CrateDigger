@@ -55,6 +55,7 @@ from festival_organizer.mkv_tags import (
     has_album_artist_display_tags,
     has_chapter_tags,
     has_legacy_chapter_title,
+    supports_chapter_tags,
 )
 from festival_organizer.scanner import scan_folder
 from festival_organizer.tracklists import song_numbers
@@ -1251,9 +1252,12 @@ def _fetch_and_embed(
             # The tag looked for is the per-chapter artist list, so a tracklist
             # without any linked artist never has it; chapter_tags_need_refresh
             # covers the title and genre tags of such a file.
-            missing_chapter_tags = has_linked_artists(
-                assembled
-            ) and not has_chapter_tags(filepath)
+            can_tag_chapters = supports_chapter_tags(filepath)
+            missing_chapter_tags = (
+                can_tag_chapters
+                and has_linked_artists(assembled)
+                and not has_chapter_tags(filepath)
+            )
             # Second self-heal: files enriched before 0.12.4 only carry
             # CRATEDIGGER_1001TL_ARTISTS, not the companion _DISPLAY/_SLUGS
             # album-level tags. Force a re-embed using the stored URL so the
@@ -1270,10 +1274,10 @@ def _fetch_and_embed(
             # so without this a tag-only fix would report up-to-date and skip.
             # Only checked when the embed has the current tag contract already
             # (missing_chapter_tags routes through the full populate path).
-            stale_chapter_tags = not missing_chapter_tags and chapter_tags_need_refresh(
-                filepath,
-                assembled,
-                chapters,
+            stale_chapter_tags = (
+                can_tag_chapters
+                and not missing_chapter_tags
+                and chapter_tags_need_refresh(filepath, assembled, chapters)
             )
             if missing_chapter_tags:
                 logger.debug(

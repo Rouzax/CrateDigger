@@ -28,7 +28,7 @@ you skip this step.
   [Tracklists integration](../tracklists.md#account-setup).
 - MKVToolNix installed (`mkvpropedit` must be on your PATH). See
   [Getting started](../getting-started.md#required-tools).
-- Your recordings should be in MKV or WEBM format. `identify` only processes those formats.
+- Your recordings should be in MKV or WEBM format. `identify` only processes those formats. WebM has no place for the details per track (artist, title, label and genre of each chapter), so a `.webm` gets the chapters and the tags of the set itself, and an `.mkv` gets all of it.
   Other file types are skipped silently.
 
 ## Usage

@@ -1246,6 +1246,7 @@ class FanartOperation(Operation):
             media_file.artists, media_file.artist_slugs, self.config.dj_cache
         )
         fetched = []
+        recorded = []
         for artist, key in artist_cache_targets(media_file, self.config):
             if artist in self._completed_artists:
                 continue
@@ -1272,6 +1273,8 @@ class FanartOperation(Operation):
                     save_artwork_urls(
                         d, bg["url"] if bg else "", logo["url"] if logo else ""
                     )
+                    if bg or logo:
+                        recorded.append(artist)
 
                 logo_ok, bg_ok = download_artist_images(
                     artist,
@@ -1291,6 +1294,10 @@ class FanartOperation(Operation):
         if fetched:
             return OperationResult(
                 self.name, "done", f"fetched for: {', '.join(fetched)}"
+            )
+        if recorded:
+            return OperationResult(
+                self.name, "done", f"links recorded for: {', '.join(recorded)}"
             )
         return OperationResult(self.name, "skipped", "already cached or not available")
 

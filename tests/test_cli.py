@@ -12,7 +12,7 @@ from festival_organizer.cli import (
     resolve_action,
     run,
 )
-from festival_organizer.config import Config
+from festival_organizer.config import DEFAULT_CONFIG, Config
 from festival_organizer.operations import OperationResult
 from tests.conftest import TEST_CONFIG
 
@@ -459,6 +459,7 @@ def test_run_check_impl_all_pass(monkeypatch, tmp_path):
         (),
         {
             "tracklists_credentials": ("a@b.com", "pass"),
+            "log_dir": None,
             "fanart_personal_api_key": "key",
             "kodi_enabled": False,
             "kodi_host": "",
@@ -577,6 +578,7 @@ def test_run_check_impl_shows_all_section_headers(monkeypatch, tmp_path):
         (),
         {
             "tracklists_credentials": ("a@b.com", "pass"),
+            "log_dir": None,
             "fanart_personal_api_key": "key",
             "kodi_enabled": False,
             "kodi_host": "",
@@ -1251,3 +1253,21 @@ def test_version_update_notice_survives_cp1252_stream(monkeypatch):
     out = buf.getvalue().decode("cp1252")
     assert "->" in out
     assert "999.0.0" in out
+
+
+def test_enrich_on_one_folder_reads_the_year_from_the_folders_above(tmp_path):
+    from types import SimpleNamespace
+
+    from festival_organizer.cli import _analysis_root
+    from festival_organizer.parsers import parse_parent_dirs
+
+    config = Config(DEFAULT_CONFIG)
+    folder = tmp_path / "2026" / "EDC"
+    enrich = SimpleNamespace(command="enrich")
+    root = _analysis_root(enrich, folder, tmp_path)
+    assert parse_parent_dirs(folder / "set.mkv", root, config)["year"] == "2026"
+    assert (
+        _analysis_root(SimpleNamespace(command="organize"), folder, tmp_path) == folder
+    )
+    assert _analysis_root(enrich, folder, None) == folder
+    assert _analysis_root(enrich, folder, tmp_path / "other") == folder

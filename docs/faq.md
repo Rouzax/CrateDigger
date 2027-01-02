@@ -67,7 +67,7 @@ Each CrateDigger invocation writes its own log file to a per-platform directory:
 | macOS | `~/Library/Logs/CrateDigger/` |
 | Windows | `$env:LOCALAPPDATA\CrateDigger\Logs\` |
 
-Files are named `{command}-{timestamp}-{hex}.log`, for example `identify-2026-05-07T13-44-01-a3f2.log`. Every file captures DEBUG-level detail regardless of whether you pass `--verbose` or `--debug` on the command line. Log files older than 7 days are deleted automatically at startup. Because each run gets its own file, concurrent runs never conflict or interleave.
+To use another folder, such as a network share, set `dir` under `[logging]` in your [`config.toml`](configuration.md#log-folder). Files are named `{command}-{timestamp}-{hex}.log`, for example `identify-2026-05-07T13-44-01-a3f2.log`. Every file captures DEBUG-level detail regardless of whether you pass `--verbose` or `--debug` on the command line. CrateDigger's own log files older than 7 days are deleted automatically at startup. Because each run gets its own file, concurrent runs never conflict or interleave.
 
 ### My CrateDigger tags don't show up in MediaInfo
 

@@ -132,6 +132,7 @@ DEFAULT_CONFIG = {
     # Off: it reads public pages by program, which is the user's own decision.
     "spotify": {"enabled": False},
     "logo_pack": {"enabled": True},
+    "logging": {"dir": ""},
     "fanart": {
         "project_api_key": "9fb9273dbec3739bd0fdb49f10d6a129",
         "personal_api_key": "",
@@ -699,6 +700,14 @@ class Config:
     @property
     def deezer_enabled(self) -> bool:
         return self._data.get("deezer", {}).get("enabled", True)
+
+    @property
+    def log_dir(self) -> Path | None:
+        """The folder for log files; None for the usual one of this system."""
+        folder = self._data.get("logging", {}).get("dir")
+        if not isinstance(folder, str) or not folder.strip():
+            return None
+        return Path(folder.strip()).expanduser()
 
     @property
     def spotify_enabled(self) -> bool:

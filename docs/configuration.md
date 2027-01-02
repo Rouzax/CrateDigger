@@ -480,6 +480,19 @@ Base lifetimes for CrateDigger's caches, in days. When a cache entry expires, Cr
 
 Each entry's actual lifetime jitters by ±20% around the base value (for example, `mbid_days: 90` means entries live 72 to 108 days). This prevents all cached entries from expiring at the same time after a bulk first-run fill, which would cause a large number of network requests in one go.
 
+### Log folder
+
+```toml
+[logging]
+dir = "/mnt/share/cratedigger-logs"
+```
+
+| Key | Description |
+|-----|-------------|
+| `dir` | Folder for the log files. Default: empty, the usual [folder of your system](faq.md#where-are-my-logs) |
+
+CrateDigger creates the folder when it does not exist. When it cannot be used, for example because a network share is offline, the log goes to the usual folder and a warning says so. In both folders, CrateDigger deletes only its own log files, after 7 days. In a Windows path, use single quotes: `dir = '\\server\share\logs'`.
+
 ## External config files
 
 Three JSON files can live alongside your `config.toml` and control name resolution. They use the same location as your config file:

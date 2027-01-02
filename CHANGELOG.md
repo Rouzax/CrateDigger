@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `dir` under `[logging]` sets the folder for the log files, such as a network share. When that folder cannot be used, the log goes to the usual folder.
+- The log says why 1001Tracklists refused a page (`session.refused`).
+
+### Changed
+
+- CrateDigger only deletes its own old log files, so the log folder can be shared with other programs.
+- `enrich` on one folder of a library also reads the year and festival from the names of the folders above it, as a run on the whole library does. Only files without that information in their tags or name are affected.
+
+### Fixed
+
+- `identify` no longer rewrites every `.webm` file it checks. WebM cannot hold the details per track that an `.mkv` gets, so they always looked missing. Chapters and the tags of the set itself are written as before. Loose track details left in a `.webm` by earlier versions go away the next time its tags change.
+- A video whose tracklist has no usable track times is no longer rewritten on every `identify`.
+- The summary of `enrich` counts the `fanart` step as done when it only recorded the links to an artist's images.
+
 ## [0.45.0] - 2027-01-02
 
 ### Added

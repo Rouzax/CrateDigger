@@ -101,6 +101,11 @@ enabled = true
 [spotify]
 enabled = false
 
+# Folder for the log files, such as a network share. Empty: the usual folder of your
+# system. When the folder cannot be reached, that usual folder is used.
+[logging]
+dir = ""
+
 # fanart.tv settings. The project API key is built in.
 # Add your personal key for faster cache updates (get one at https://fanart.tv/get-an-api-key/).
 [fanart]

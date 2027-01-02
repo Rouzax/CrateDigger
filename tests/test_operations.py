@@ -1640,6 +1640,23 @@ def test_fanart_op_records_picked_urls_in_artist_cache(tmp_path):
     )
 
 
+def test_fanart_op_is_done_when_it_only_recorded_urls(tmp_path):
+    config = _fanart_config()
+    with (
+        patch(
+            "festival_organizer.fanart.download_artist_images",
+            return_value=(False, False),
+        ),
+        patch("festival_organizer.operations.lookup_mbid", return_value="mbid-123"),
+        patch("festival_organizer.fanart.fetch_artist_images") as fetch,
+    ):
+        for data, status in ((_FANART_DATA, "done"), (None, "skipped")):
+            fetch.return_value = data
+            op = FanartOperation(config, tmp_path)
+            result = op.execute(tmp_path / "a.mkv", _make_mf(artist="Hardwell"))
+            assert result.status == status
+
+
 def test_fanart_op_records_an_artist_fanart_tv_does_not_know(tmp_path):
     config = _fanart_config()
     _run_fanart(

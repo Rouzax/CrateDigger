@@ -1177,15 +1177,13 @@ class TracklistSession:
                 self.requests[kind] += len(getattr(resp, "history", ()))
 
                 # Rate limit detection
-                if (
-                    resp.status_code in (403, 429)
-                    or _is_rate_limited(resp.text)
-                    or (not signing_in and _is_challenge(resp.text))
-                ):
+                if reason := _refusal(resp, signing_in):
                     if attempt < max_retries - 1:
                         wait = 30
                         logger.debug(
-                            "session.rate_limit: retry=%d/%d wait=%.1fs",
+                            "session.rate_limit: reason=%s page=%s retry=%d/%d wait=%.1fs",
+                            reason,
+                            kind,
                             attempt + 1,
                             max_retries,
                             wait,
@@ -1193,6 +1191,12 @@ class TracklistSession:
                         time.sleep(wait)
                         continue
                     self.rate_limited = True
+                    logger.info(
+                        "session.refused: reason=%s page=%s requests=%d",
+                        reason,
+                        kind,
+                        sum(self.requests.values()),
+                    )
                     raise RateLimitError(_RATE_LIMITED)
 
                 # Transient errors
@@ -1872,6 +1876,17 @@ def _is_signed_out(page_html: str, page: "str | BeautifulSoup") -> bool:
 def _is_challenge(text: str) -> bool:
     """Whether this is the "Please wait, you will be forwarded" page."""
     return "you will be forwarded" in text and bool(canary.check_challenge_page(text))
+
+
+def _refusal(resp: requests.Response, signing_in: bool) -> str:
+    """Why this answer counts as a refusal; empty when it is a normal page."""
+    if resp.status_code in (403, 429):
+        return f"status_{resp.status_code}"
+    if _is_rate_limited(resp.text):
+        return "too_many_requests_page"
+    if not signing_in and _is_challenge(resp.text):
+        return "forwarding_page"
+    return ""
 
 
 def _is_rate_limited(text: str) -> bool:

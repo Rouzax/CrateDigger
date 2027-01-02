@@ -234,7 +234,7 @@ def parse_parent_dirs(filepath: Path, root: Path, config: Config) -> dict:
     result = {}
 
     try:
-        relative = filepath.relative_to(root)
+        relative = filepath.absolute().relative_to(root.absolute())
     except ValueError:
         return {}
 

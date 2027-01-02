@@ -11,6 +11,8 @@ These cover the path that currently fails for pre-0.9.9 legacy files.
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from festival_organizer.tracklists.api import PlayerInfo, Track, TracklistExport
 from festival_organizer.tracklists.cli_handler import _fetch_and_embed
 
@@ -859,3 +861,36 @@ def test_chapter_tags_still_populated_when_no_chapter_has_a_linked_artist(tmp_pa
     status, embed = _identify_without_linked_artists(tmp_path, need_refresh=True)
     assert status == "updated"
     embed.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("name", "status"), [("x.webm", "up_to_date"), ("x.mkv", "updated")]
+)
+def test_webm_is_not_rewritten_for_chapter_tags_it_cannot_hold(tmp_path, name, status):
+    mocks = _patch_identify_internals(
+        has_chapter_tags=MagicMock(return_value=False),
+        chapter_tags_need_refresh=MagicMock(return_value=True),
+    )
+    video = tmp_path / name
+    video.write_bytes(b"")
+    with (
+        patch(
+            "festival_organizer.tracklists.cli_handler.has_linked_artists",
+            return_value=True,
+        ),
+        patch.multiple("festival_organizer.tracklists.cli_handler", **mocks),
+    ):
+        result = _fetch_and_embed(
+            _make_session(),
+            "https://x",
+            video,
+            _make_config(),
+            preview=False,
+            quiet=True,
+            language="eng",
+            tracklist_id="abc",
+            tracklist_date="",
+            duration_seconds=7560,
+            regenerate=False,
+        )
+    assert result[0] == status

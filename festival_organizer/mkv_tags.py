@@ -159,6 +159,15 @@ def extract_tag_values(filepath: Path) -> dict[int, dict[str, str]]:
     return _tag_values_from_root(root)
 
 
+def supports_chapter_tags(filepath: Path) -> bool:
+    """Whether the file format can tie tags to a chapter.
+
+    WebM has no ChapterUID in its tag targets: mkvpropedit writes such tags without
+    it, which leaves one loose block per chapter that belongs to nothing.
+    """
+    return filepath.suffix.lower() != ".webm"
+
+
 def has_chapter_tags(filepath: Path) -> bool:
     """Return True if the MKV file has the current per-chapter tag contract.
 
@@ -554,6 +563,20 @@ def _count_tag_deltas(
     return (added, removed, changed)
 
 
+def _content(element: ET.Element) -> tuple:
+    """The element as a value to compare, without the layout of the XML."""
+    children = tuple(_content(child) for child in element)
+    return element.tag, "" if children else element.text or "", children
+
+
+def _global_tags(root: ET.Element) -> list[tuple]:
+    return [
+        _content(tag)
+        for tag in root.findall("Tag")
+        if tag.find("Targets/TrackUID") is None
+    ]
+
+
 def write_merged_tags(
     filepath: Path,
     new_tags: dict[int, dict[str, str]],
@@ -573,10 +596,12 @@ def write_merged_tags(
             provided the redundant extraction is skipped.
         chapter_tags: Optional per-chapter tags keyed by ChapterUID. When
             provided, existing TTV=30 blocks are replaced wholesale; when
-            None (default), existing TTV=30 blocks are preserved.
+            None (default), existing TTV=30 blocks are preserved. Left out of a
+            file that cannot hold them, see supports_chapter_tags.
 
     Returns:
-        True if successful, False otherwise
+        True if successful, also when the file already has exactly these tags and is
+        not touched; False otherwise
     """
     if not metadata.MKVPROPEDIT_PATH:
         return False
@@ -589,7 +614,10 @@ def write_merged_tags(
         existing_root if existing_root is not None else extract_all_tags(filepath)
     )
 
-    # Count deltas BEFORE merge_tags mutates existing.
+    if chapter_tags and not supports_chapter_tags(filepath):
+        chapter_tags = {}
+    # Both BEFORE merge_tags mutates existing.
+    before = _global_tags(existing) if existing is not None else []
     added, removed, changed = _count_tag_deltas(existing, new_tags)
     if added or removed or changed:
         logger.debug(
@@ -602,6 +630,9 @@ def write_merged_tags(
 
     # Merge
     merged_xml = merge_tags(existing, new_tags, chapter_tags=chapter_tags)
+    if _global_tags(ET.fromstring(merged_xml)) == before:
+        logger.debug("tags.unchanged: file=%s", filepath.name)
+        return True
 
     # Write via mkvpropedit
     tag_file = None

@@ -326,7 +326,29 @@ class TestCleanupOldLogs:
 
         assert txt_file.exists()
 
+    def test_leaves_the_logs_of_other_programs(self, tmp_path: Path):
+        other = tmp_path / "backup.log"
+        other.write_text("keep me")
+        os.utime(other, (0, 0))
+        _cleanup_old_logs(tmp_path, max_age_days=7)
+        assert other.exists()
+
     def test_survives_missing_directory(self, tmp_path: Path):
         nonexistent = tmp_path / "does_not_exist"
         # Should not raise
         _cleanup_old_logs(nonexistent, max_age_days=7)
+
+
+def test_the_configured_folder_is_used_when_it_works(tmp_path, caplog):
+    usual, shared = tmp_path / "usual", tmp_path / "shared"
+    blocked = tmp_path / "file"
+    blocked.write_text("")
+    ctx, _paths = _patch_paths(usual)
+    try:
+        path = setup_logging(command="enrich", log_dir=shared)
+        assert path is not None and Path(path).parent == shared
+        path = setup_logging(command="enrich", log_dir=blocked / "sub")
+        assert path is not None and Path(path).parent == usual
+    finally:
+        _reset_logger()
+        ctx.__exit__(None, None, None)
