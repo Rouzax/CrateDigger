@@ -65,6 +65,8 @@ CrateDigger tries three sources in order when generating `{stem}-thumb.jpg`:
 
 ### Poster layouts
 
+Names in scripts such as Japanese, Chinese, Korean, Arabic, Hebrew or Thai, and many symbols, need a font that CrateDigger does not ship. It downloads the matching Noto font from GitHub the first time a name needs it, and keeps it in the `fonts` folder of its cache. The fonts for Japanese, Chinese and Korean are 10 to 18 MB each. When a download fails, those characters are drawn as empty boxes and the log says so; run `enrich --only posters --regenerate` once the connection works again. Most emoji cannot be drawn.
+
 CrateDigger generates two types of poster: a per-video set poster (`{stem}-poster.jpg`) and a per-folder album poster (`folder.jpg`).
 
 #### Per-video poster

@@ -413,6 +413,20 @@ def test_refresh_artist_images_resolves_each_cached_dj(tmp_path, monkeypatch):
     assert (root / "argy" / "portrait.jpg").read_bytes() == b"Argy"
 
 
+def test_refresh_artist_images_includes_group_members(tmp_path, monkeypatch):
+    dj_cache = DjCache(tmp_path / "dj_cache.json")
+    member = {"name": "One", "slug": "one"}
+    dj_cache.put("duo", {"name": "Duo", "members": [member]})
+    monkeypatch.setattr(
+        cache_maintenance,
+        "fetch_deezer_artwork",
+        lambda name, dest, **_kwargs: _touch(dest, name.encode()),
+    )
+    root = tmp_path / "artists"
+    refresh_artist_images(root, dj_cache, _deezer_config(tmp_path))
+    assert (root / "one" / "portrait.jpg").read_bytes() == b"One"
+
+
 def test_refresh_artist_images_skips_deezer_when_disabled(tmp_path, monkeypatch):
     dj_cache = DjCache(tmp_path / "dj_cache.json")
     dj_cache.put("argy", {"name": "Argy"})

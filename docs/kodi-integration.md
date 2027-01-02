@@ -169,7 +169,7 @@ The index also says which tracks are the same song, and lists the separate songs
 The same run makes the pictures that only the add-on uses:
 
 - **`backgrounds/`** has a blurred version of each set's landscape image, for behind the text.
-- **`artists/`** has a poster for each artist who has no folder for all their sets, such as the second name of a back-to-back set or a member of a group. It shows the artist's photo when CrateDigger has one stored, and otherwise only the name.
+- **`artists/`** has a poster for each artist who has no folder for all their sets, such as the second name of a back-to-back set or a member of a group. It shows the artist's photo when CrateDigger has one stored, otherwise a blurred picture from one of their sets or a set of their group, and only the name when there is no picture either.
 
 A picture is made again only when the image it comes from changed. The old one is deleted one run later, and only when every video could be read. The first run takes longest, because every picture is new.
 

@@ -1409,7 +1409,7 @@ def _run_command(args: types.SimpleNamespace) -> int:
             _artists_root = _paths.cache_dir() / "artists"
             _images_ttl = config.cache_ttl.get("images_days", 90)
             warm_artist_cache_from_dj_cache(_artists_root, dj_cache, _images_ttl)
-            valid = {folder_slug(s) for s in dj_cache.slugs()}
+            valid = {folder_slug(s) for s in dj_cache.photo_names()}
             # Also preserve folder keys for artists processed this run, so a
             # non-1001TL artist's slugify(name) fallback dir is not churned.
             for _fp, _mf, _ops in pipeline_files:

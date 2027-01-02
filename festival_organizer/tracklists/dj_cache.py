@@ -270,6 +270,19 @@ class DjCache:
                     )
         return groups
 
+    def photo_names(self) -> dict[str, str]:
+        """Slug and name of every artist who needs a photo.
+
+        Besides the cached DJs these are the members of their groups, who mostly have
+        no entry of their own.
+        """
+        names = {slug: self.canonical_name(slug) for slug in self.slugs()}
+        for members in self.group_members().values():
+            for member in members:
+                if member["slug"]:
+                    names.setdefault(member["slug"], member["name"])
+        return names
+
     def alias_slugs(self) -> dict[str, str]:
         """Map the slug of every known alias to the slug of the artist behind it."""
         pairs = {

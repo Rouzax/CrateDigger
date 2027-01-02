@@ -475,3 +475,11 @@ def test_dj_cache_load_logs_entry_count(tmp_path, caplog):
     assert any(
         "dj_cache.load:" in msg and "entries=1" in msg for msg in caplog.messages
     )
+
+
+def test_photo_names_adds_the_members_of_groups(tmp_path):
+    cache = DjCache(tmp_path / "dj_cache.json")
+    members = [{"name": "ONE", "slug": "one"}, {"name": "Two", "slug": "two"}]
+    cache.put("duo", {"name": "Duo", "members": [*members, {"name": "No page"}]})
+    cache.put("one", {"name": "One"})
+    assert cache.photo_names() == {"duo": "Duo", "one": "One", "two": "Two"}

@@ -648,6 +648,35 @@ def test_a_damaged_photo_leaves_the_poster_to_the_thumb(tmp_path):
     assert first.exists() and second.exists() and first != second
 
 
+def test_a_damaged_set_picture_still_gives_a_poster(tmp_path):
+    thumb = tmp_path / "thumb.jpg"
+    thumb.write_bytes(b"no picture")
+    assert artist_poster(tmp_path, "b", "B", tmp_path / "none.jpg", thumb).exists()
+
+
+def test_a_group_member_without_a_photo_shows_a_set_of_the_group(
+    lib, config, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(kodi_index, "artist_cache_dir", lambda key: tmp_path / key)
+    members = [{"name": "One", "slug": "one"}, {"name": "Two"}]
+    config.dj_cache.put("duo", {"name": "Duo", "members": members})
+    files = [add(lib, "Duo"), add(lib, "One", "def456")]
+    picture(files[0][0].with_name("Duo-thumb.jpg"), "green")
+
+    def colour():
+        _result, index = write(lib, config, files)
+        [poster] = [a["poster"] for a in index["artists"] if a["slug"] == "one"]
+        with Image.open(lib / poster["path"]) as im:
+            return im.convert("RGB").getpixel((im.width // 2, 200))
+
+    red, green, blue = colour()
+    assert green > 60 and red < 30 and blue < 30
+    # A set of their own goes first.
+    picture(files[1][0].with_name("One-thumb.jpg"), "blue")
+    red, green, blue = colour()
+    assert blue > 100 and green < 30
+
+
 def test_a_far_too_large_picture_does_not_stop_the_index(lib, config, monkeypatch):
     files = [add(lib, "A", artists=["A", "B"], artist_slugs=["a", "b"])]
     picture(files[0][0].with_name("A-thumb.jpg"), "red")

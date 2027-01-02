@@ -309,25 +309,25 @@ def spotify_lookup_deps(config) -> dict:
 
 
 def _refresh_spotify(artists_root: Path, dj_cache, config, priority: list[str]) -> None:
-    """Fetch the Spotify photo of each cached DJ no earlier source has a photo of."""
+    """Fetch the Spotify photo of each artist no earlier source has a photo of."""
     earlier = priority[: priority.index("spotify")]
     deps = spotify_lookup_deps(config)
     # Blocks hold for every artist, also those not looked up below: their saved photo
     # would come back once the better one is gone.
     overrides = deps["spotify_overrides"]
-    for slug in dj_cache.slugs():
-        name = dj_cache.canonical_name(slug)
+    names = dj_cache.photo_names()
+    for slug, name in names.items():
         if overrides.has(name) and overrides.get(name) is None:
             blocked = artists_root / folder_slug(slug) / ARTIST_IMAGE_FILES["spotify"]
             with contextlib.suppress(OSError):
                 blocked.unlink(missing_ok=True)
     slugs = [
         slug
-        for slug in sorted(dj_cache.slugs())
+        for slug in sorted(names)
         if preferred_artist_image(artists_root / folder_slug(slug), earlier) is None
     ]
     for i, slug in enumerate(slugs):
-        name = dj_cache.canonical_name(slug)
+        name = names[slug]
         try:
             fetch_spotify_artwork(
                 name,
@@ -384,7 +384,7 @@ def write_portrait(artist_dir: Path, priority: list[str]) -> Path | None:
 
 
 def refresh_artist_images(artists_root: Path, dj_cache, config) -> None:
-    """Fetch the cached DJs' Deezer and Spotify photos, then write the portraits.
+    """Fetch the Deezer and Spotify photos of all artists, then write the portraits.
 
     Runs at the end of enrich, after the per-file steps, so TrackSplit finds
     a portrait for every artist even when no poster was regenerated. Deezer
@@ -405,9 +405,10 @@ def refresh_artist_images(artists_root: Path, dj_cache, config) -> None:
             "deezer_cache": DeezerCache(ttl_days=ttl.get("deezer_days", 90)),
             "deezer_overrides": DeezerOverrides(),
         }
-        slugs = sorted(dj_cache.slugs())
+        names = dj_cache.photo_names()
+        slugs = sorted(names)
         for i, slug in enumerate(slugs):
-            name = dj_cache.canonical_name(slug)
+            name = names[slug]
             try:
                 fetch_deezer_artwork(
                     name,
@@ -471,7 +472,7 @@ def reconcile_artist_cache(
 ) -> list[Path]:
     """Delete cache/artists/* dirs whose name is not a valid folder-ified slug.
 
-    The canonical set is the folder_slug() of every known dj_cache slug. Old
+    The canonical set is the folder_slug() of every slug in dj_cache.photo_names(). Old
     display-name dirs, mojibake variants and truncations are removed; enrich
     re-populates the canonical slug dirs on the same run. Idempotent.
 

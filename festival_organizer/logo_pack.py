@@ -51,26 +51,31 @@ def _fold(name: str) -> str:
     return strip_diacritics(name).casefold().strip()
 
 
-def _fetch(path: str, limit: int) -> bytes:
-    """Download one file of the collection, or raise RequestException/ValueError."""
+def download(url: str, limit: int) -> bytes:
+    """Download one file, or raise RequestException/ValueError."""
     with requests.get(
-        BASE_URL + path,
+        url,
         headers={"User-Agent": USER_AGENT},
         timeout=10,
         stream=True,
         allow_redirects=False,
     ) as response:
         if response.status_code != 200:
-            raise ValueError(f"status {response.status_code} for {path}")
+            raise ValueError(f"status {response.status_code} for {url}")
         data = b""
         for chunk in response.iter_content(65536):
             data += chunk
             if len(data) > limit:
-                raise ValueError(f"{path} is too large")
+                raise ValueError(f"{url} is too large")
         return data
 
 
-def _write(target: Path, data: bytes, *, fixed_time: bool = False) -> None:
+def _fetch(path: str, limit: int) -> bytes:
+    """Download one file of the collection, or raise like :func:`download`."""
+    return download(BASE_URL + path, limit)
+
+
+def write_file(target: Path, data: bytes, *, fixed_time: bool = False) -> None:
     """Store a file completely or not at all.
 
     Posters compare the time of their logo. With *fixed_time*, downloading the same
@@ -209,7 +214,7 @@ class LogoPack:
         try:
             data = _fetch("index.json", _MAX_INDEX_BYTES)
             fresh = _read_index(data)
-            _write(file, data)
+            write_file(file, data)
         except (requests.RequestException, OSError, ValueError) as error:
             self._unavailable(error)
             return stored or {}
@@ -265,7 +270,7 @@ class LogoPack:
                 if max(image.size) > _MAX_SIDE:
                     raise ValueError(f"{logo['path']} is too large")
                 image.load()
-            _write(target, data, fixed_time=True)
+            write_file(target, data, fixed_time=True)
         except (
             requests.RequestException,
             OSError,

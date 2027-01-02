@@ -107,23 +107,31 @@ def accent_color(image: Image.Image) -> str | None:
         main_saturation *= 0.95
 
 
+def _readable(path: Path) -> bytes:
+    """The content of a picture file; empty when it is damaged."""
+    data = path.read_bytes()
+    try:
+        open_image(data)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return b""
+    return data
+
+
 def artist_poster(
     root: Path, slug: str, name: str, portrait: Path, thumb: Path | None
 ) -> Path:
     """The poster of an artist who has no folder; drawn when it is not there yet.
 
-    Shows the artist's stored photo. Without one it has the colours of ``thumb``.
+    Shows the artist's stored photo, else ``thumb`` (a picture of a set) blurred.
     Raises OSError when a picture cannot be read or written.
     """
-    photo = portrait.read_bytes() if portrait.exists() else b""
-    try:
-        if photo:
-            open_image(photo)
-    except (OSError, ValueError, Image.DecompressionBombError):
-        photo = b""
-    colours = thumb.read_bytes() if thumb and not photo else b""
+    photo = _readable(portrait) if portrait.exists() else b""
+    set_photo = _readable(thumb) if thumb and not photo else b""
     digest = _digest(
-        FOLDER_POSTER_VERSION, name, hashlib.sha256(photo or colours).hexdigest()
+        FOLDER_POSTER_VERSION,
+        name,
+        hashlib.sha256(photo or set_photo).hexdigest(),
+        *(["blurred"] if set_photo else []),
     )
     safe = re.sub(r"[^a-z0-9]+", "-", slugify(slug)).strip("-")[:80]
     target = root / ARTISTS / f"{safe.strip('-') or 'artist'}-{digest}.jpg"
@@ -134,7 +142,7 @@ def artist_poster(
                 output_path=partial,
                 festival=name,
                 date_or_year="",
-                thumb_paths=[thumb] if thumb else None,
+                set_photo=thumb if set_photo else None,
                 background_image_path=portrait if photo else None,
                 background_source="portrait",
                 hero_text=name,

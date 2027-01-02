@@ -588,7 +588,8 @@ def build_index(
     editions: dict[str, dict[str, Any]] = {}
     artists: dict[str, dict[str, Any]] = {}
     groups: dict[str, dict[str, Any]] = {}
-    # A picture of a set for every credited artist, for the colours of their poster.
+    # A picture of a set for every credited artist and group member, for the poster of
+    # one without a photo. A set of their own goes before one of their group.
     thumbs: dict[str, Path] = {}
 
     def add_artist(slug: str, name: str) -> None:
@@ -676,7 +677,12 @@ def build_index(
         }
         accent, background = None, None
         if landscape := pictures["fanart"] or pictures["thumb"]:
-            thumbs.update(dict.fromkeys(credits, root / landscape["path"]))
+            picture = root / landscape["path"]
+            thumbs.update(dict.fromkeys(credits, picture))
+            for slug in credited_groups:
+                for member in groups[slug]["members"]:
+                    if member["slug"]:
+                        thumbs.setdefault(member["slug"], picture)
             try:
                 accent, blurred = images.look(landscape)
                 background = _made(blurred, root)

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Posters can show names in scripts the poster font does not have, such as Japanese, Chinese, Korean, Arabic, Hebrew and Thai, and many symbols. CrateDigger downloads the matching Noto font once, the first time a name needs it. Posters with other names do not change.
+
+### Changed
+
+- `enrich` also looks up photos for the members of a group, such as the three of Above & Beyond, and keeps them in the artwork cache. The first run makes extra requests to MusicBrainz and the photo sources you have on.
+- In the files for the Kodi add-on, an artist without a photo gets a poster with a blurred picture from one of their sets, or from a set of their group, instead of only the name.
+
+### Fixed
+
+- The "≡" in names such as "Third ≡ Party" is no longer drawn as an empty box.
+- `places.example.json` has the Mexico edition of UMF.
+
 ## [0.44.0] - 2027-01-02
 
 ### Added

@@ -4,8 +4,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
+from festival_organizer import poster
 from festival_organizer.fonts import get_font_path
 from festival_organizer.poster import (
     LINE_Y,
@@ -934,15 +935,14 @@ def test_build_folder_stamp_distinct_fields():
 
 
 def test_build_folder_stamp_version_bump(monkeypatch):
-    from festival_organizer import poster as poster_mod
 
-    before = poster_mod.build_folder_stamp(
+    before = poster.build_folder_stamp(
         poster_type="year", name="N", year="2025", edition=""
     )
     monkeypatch.setattr(
-        poster_mod, "FOLDER_POSTER_VERSION", poster_mod.FOLDER_POSTER_VERSION + 1
+        poster, "FOLDER_POSTER_VERSION", poster.FOLDER_POSTER_VERSION + 1
     )
-    after = poster_mod.build_folder_stamp(
+    after = poster.build_folder_stamp(
         poster_type="year", name="N", year="2025", edition=""
     )
     assert before != after
@@ -982,3 +982,13 @@ def test_generate_set_poster_long_location_smoke(tmp_path):
         year="2026",
     )
     assert output.exists()
+
+
+def test_a_sign_the_font_lacks_is_drawn_as_its_lookalike():
+    def drawn(text):
+        image = Image.new("RGB", (poster.POSTER_W, 200))
+        font = poster.get_font("bold", 80)
+        poster._draw_centered(ImageDraw.Draw(image), 20, text, font, "white", 4)
+        return image.tobytes()
+
+    assert drawn("A \u2261 B") == drawn("A \u039e B") != drawn("A \uffff B")

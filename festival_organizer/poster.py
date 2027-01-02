@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
+from festival_organizer import backup_fonts
 from festival_organizer.fonts import get_font_path
 
 logger = logging.getLogger(__name__)
@@ -168,6 +169,10 @@ PAD_DETAIL_LINES = 8
 _font_overrides: dict[str, str] | None = None
 
 
+# The bundled font has no such sign, but a letter that looks the same.
+_LOOKALIKES = str.maketrans({"\u2261": "\u039e"})
+
+
 def configure_fonts(overrides: dict[str, str] | None = None) -> None:
     """Set font path overrides from user config."""
     global _font_overrides
@@ -186,8 +191,7 @@ def auto_fit(
     """Auto-size font to fit text within max_width. Returns (font, size)."""
     for size in range(start, minimum - 1, -2):
         font = get_font(font_name, size)
-        w = font.getbbox(text)[2] - font.getbbox(text)[0]
-        if w <= max_width:
+        if measure_w(font, text) <= max_width:
             return font, size
     return get_font(font_name, minimum), minimum
 
@@ -200,8 +204,23 @@ def font_visual_height(font: ImageFont.FreeTypeFont) -> int:
 
 def measure_w(font: ImageFont.FreeTypeFont, text: str) -> int:
     """Measure text width."""
-    bbox = font.getbbox(text)
+    parts = backup_fonts.split(font, text.translate(_LOOKALIKES))
+    if len(parts) > 1 or (parts and parts[0][0] is not font):
+        return round(sum(part_font.getlength(part) for part_font, part in parts))
+    bbox = font.getbbox(text.translate(_LOOKALIKES))
     return int(bbox[2] - bbox[0])
+
+
+def _draw_text(draw, xy, text, font, **kwargs) -> None:
+    """Draw text with its top at xy; characters the font lacks get a backup font."""
+    x, y = xy
+    for part_font, part in backup_fonts.split(font, text):
+        if part_font is font:
+            draw.text((x, y), part, font=font, **kwargs)
+        else:
+            baseline = y + font.getmetrics()[0]
+            draw.text((x, baseline), part, font=part_font, anchor="ls", **kwargs)
+        x += part_font.getlength(part)
 
 
 # --- Color contrast (WCAG) ---
@@ -470,22 +489,26 @@ def _draw_centered(
     draw, y, text, font, fill, letter_spacing=0, stroke_width=0, stroke_fill=None
 ):
     """Draw centered text with optional letter spacing and stroke outline."""
+    text = text.translate(_LOOKALIKES)
     sw_kwargs = {}
     if stroke_width and stroke_fill:
         sw_kwargs = {"stroke_width": stroke_width, "stroke_fill": stroke_fill}
     if letter_spacing == 0:
         w = measure_w(font, text)
         x = (POSTER_W - w) // 2
-        draw.text((x, y), text, fill=fill, font=font, **sw_kwargs)
+        _draw_text(draw, (x, y), text, font, fill=fill, **sw_kwargs)
     else:
-        total_w = sum(measure_w(font, c) for c in text) + letter_spacing * (
-            len(text) - 1
+        # A part in a backup font stays whole: its letters can be joined.
+        units: list[str] = []
+        for part_font, part in backup_fonts.split(font, text):
+            units.extend(part if part_font is font else [part])
+        total_w = sum(measure_w(font, unit) for unit in units) + letter_spacing * (
+            len(units) - 1
         )
         x = (POSTER_W - total_w) // 2
-        for c in text:
-            cw = measure_w(font, c)
-            draw.text((x, y), c, fill=fill, font=font, **sw_kwargs)
-            x += cw + letter_spacing
+        for unit in units:
+            _draw_text(draw, (x, y), unit, font, fill=fill, **sw_kwargs)
+            x += measure_w(font, unit) + letter_spacing
 
 
 def _draw_glow_line(base_img, y, width, height, color, glow_radius=14):
@@ -504,26 +527,6 @@ def _draw_glow_line(base_img, y, width, height, color, glow_radius=14):
     result = Image.alpha_composite(base_img.convert("RGBA"), glow)
     rd = ImageDraw.Draw(result)
     rd.rectangle([(x1, y), (x2, y + height)], fill=color)
-    return result.convert("RGB")
-
-
-def _draw_glow_text(base_img, y, text, font, fill, glow_color, glow_radius=18):
-    """Draw text with glow effect."""
-    w = measure_w(font, text)
-    x = (POSTER_W - w) // 2
-
-    glow = Image.new("RGBA", (POSTER_W, POSTER_H), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    for opacity in [255, 220, 180]:
-        gd.text((x, y), text, fill=(*glow_color, opacity), font=font)
-    glow = glow.filter(ImageFilter.GaussianBlur(radius=glow_radius))
-    glow2 = glow.filter(ImageFilter.GaussianBlur(radius=glow_radius // 2))
-    glow = Image.alpha_composite(glow, glow2)
-
-    result = Image.alpha_composite(base_img.convert("RGBA"), glow)
-    rd = ImageDraw.Draw(result)
-    rd.text((x + 2, y + 2), text, fill=(0, 0, 0, 120), font=font)
-    rd.text((x, y), text, fill=fill, font=font)
     return result.convert("RGB")
 
 
@@ -978,6 +981,7 @@ def generate_album_poster(
     background_source: str = "",
     hero_text: str | None = None,
     year_badge: str = "",
+    set_photo: Path | None = None,
 ) -> Path:
     """Generate an album poster.
 
@@ -1003,6 +1007,7 @@ def generate_album_poster(
             logo slot (year folder posters). Pair with hero_text=None and
             festival=<parent name> so the parent name is the hero and the edition
             renders below the line.
+        set_photo: Picture of a set, shown blurred when there is no background image
 
     Returns:
         Path to the generated poster
@@ -1115,7 +1120,14 @@ def generate_album_poster(
             )
             background_image_path = None  # fall through to gradient
 
-    if not background_image_path or not background_image_path.exists():
+    has_background = background_image_path and background_image_path.exists()
+    if not has_background and set_photo:
+        logger.info("poster.layout: type=set_photo_blur")
+        with Image.open(set_photo) as im:
+            photo = im.convert("RGB")
+        accent = _ensure_contrast(*get_accent_color(photo), min_ratio=5)
+        bg = _edition_photo_background(photo)
+    elif not has_background:
         # Gradient fallback (no background image available)
         logger.info("poster.layout: type=gradient_fallback")
         if override_color:

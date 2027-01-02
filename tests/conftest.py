@@ -111,6 +111,12 @@ def _no_logo_pack_downloads(monkeypatch):
     monkeypatch.setattr("festival_organizer.logo_pack._fetch", offline)
 
 
+@pytest.fixture(autouse=True)
+def _no_backup_font_downloads(monkeypatch):
+    """A poster with, say, a Japanese name would download a font."""
+    monkeypatch.setattr("festival_organizer.backup_fonts._path", lambda _key: None)
+
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 _artists = json.loads((_REPO_ROOT / "artists.example.json").read_text(encoding="utf-8"))
