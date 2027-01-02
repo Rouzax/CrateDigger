@@ -1524,6 +1524,13 @@
 <li><strong>When the library cannot be read completely,</strong> for example because a network share dropped out, the old index stays and the run says <code>not written</code>.</li>
 <li><strong><code>mkvextract</code> is needed</strong> for the tracks. Without it no index is written.</li>
 </ul>
+<p>The index also says which tracks are the same song, and lists the separate songs of a mashup, so the add-on can show in which other sets a song is played. A remix or acappella counts as the same song as the original. This uses the number 1001Tracklists gives each track:</p>
+<ul>
+<li><strong><code>identify</code> collects the numbers</strong> from the tracklist pages it reads anyway. It makes no extra requests and does not change your videos for this.</li>
+<li><strong>Your existing sets follow gradually,</strong> because <a href="../tracklists/#which-sets-are-checked">older sets are checked less often</a>. With the default settings, weekly runs reach all of them in about 12 weeks. Each <code>enrich</code> then uses what is there.</li>
+<li><strong>The numbers stay on the computer that ran <code>identify</code>,</strong> in the folder <code>song_numbers</code> inside CrateDigger's state folder (<code>~/.local/state/CrateDigger/</code> on Linux, <code>$env:LOCALAPPDATA\CrateDigger\</code> on Windows). Run <code>enrich</code> on that computer too. If you delete the folder, the numbers come back the next time each set is checked.</li>
+<li><strong>Some tracks have no number,</strong> such as an unknown track ("ID"). The index then does not say which song it is.</li>
+</ul>
 <p>The same run makes the pictures that only the add-on uses:</p>
 <ul>
 <li><strong><code>backgrounds/</code></strong> has a blurred version of each set's landscape image, for behind the text.</li>
